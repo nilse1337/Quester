@@ -1,10 +1,14 @@
 import { createPlanner } from "./planner.js";
+import { initMapTip } from "./maptip.js";
+import { initHere } from "./here.js";
+import { initScan } from "./scan.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const fmt = (n) => Number(n || 0).toLocaleString("en-US");
 
 const REGION_ORDER = ["MapleIsland", "VictoriaIsland", "Ossyria", "Other", "Event"];
+const PAGES = ["quests", "route", "supplies", "here"];
 const STORE = "quester.v1";
 
 const state = Object.assign(
@@ -14,35 +18,67 @@ const state = Object.assign(
     regions: [],
     lvMin: 0,
     lvMax: 200,
+    fitLevel: false,
+    sortBy: "level",
     showEvents: false,
     showRepeat: false,
     onlySelected: false,
     level: 1,
     levelMode: "progressive",
     start: "",
+    hideHowto: false,
+    hereMap: "",
+    hereFit: true,
+    hereRepeat: false,
+    scanned: [],
   },
   JSON.parse(localStorage.getItem(STORE) || "{}")
 );
-const save = () => localStorage.setItem(STORE, JSON.stringify({ ...state, selected: [...selected] }));
 const selected = new Set(state.selected);
+const save = () => localStorage.setItem(STORE, JSON.stringify({ ...state, selected: [...selected] }));
 
 let data, P, regionName;
 
-// ---- images ------------------------------------------------------------------
+// ---- images & links ----------------------------------------------------------
 const itemIcon = (id) =>
   `<img class="icon" loading="lazy" alt="" src="https://maplestory.io/api/GMS/83/item/${id}/icon" onerror="this.onerror=null;this.src='https://cdn.meowdb.com/icons/${id}.png'">`;
+// Map and monster pictures are copied into img/ when the site is deployed (scripts/fetch-images.mjs);
+// MeowDB itself is the fallback.
 const mobIcon = (id) =>
-  `<img class="icon" loading="lazy" alt="" src="https://meowdb.com/msclassic/monsters/sprites/mob_${id}.png" onerror="this.style.display='none'">`;
-function npcImg(name) {
+  `<img class="icon" loading="lazy" alt="" src="img/mobs/${id}.png" onerror="if(this.dataset.f){this.style.display='none'}else{this.dataset.f=1;this.src='https://meowdb.com/msclassic/monsters/sprites/mob_${id}.png'}">`;
+function npcImg(name, cls = "npcimg") {
   const n = data.npcs[name];
-  if (!n) return `<span class="npcimg">❔</span>`;
-  return `<span class="npcimg"><img loading="lazy" alt="${esc(name)}" src="${esc(n.img)}" onerror="if(this.dataset.f){this.replaceWith('❔')}else{this.dataset.f=1;this.src='${esc(n.alt)}'}"></span>`;
+  if (!n) return `<span class="${cls}">❔</span>`;
+  return `<span class="${cls}"><img loading="lazy" alt="${esc(name)}" src="${esc(n.img)}" onerror="if(this.dataset.f){this.replaceWith('❔')}else{this.dataset.f=1;this.src='${esc(n.alt)}'}"></span>`;
 }
 const mapName = (id) => data.maps[id]?.n || "?";
+// A map name that shows directions on hover and opens "Where am I?" on click.
+const mapLink = (id, label) =>
+  data.maps[id] ? `<a class="mapref" data-map="${id}" href="#here/${id}">${esc(label ?? mapName(id))}</a>` : esc(label ?? "?");
+const npcMap = (name) => data.npcs[name]?.maps?.[0] || null;
 const npcWhere = (name) => {
-  const m = data.npcs[name]?.maps?.[0];
-  return m ? `${mapName(m)}` : "anywhere";
+  const m = npcMap(name);
+  return m ? mapLink(m) : "anywhere";
 };
+const minimap = (id) => `img/maps/${id}.png`;
+// onerror for map pictures: try MeowDB, then run `gone` (JS) when that fails too.
+const mapImgErr = (id, gone) => `if(this.dataset.f){${gone}}else{this.dataset.f=1;this.src='https://meowdb.com/msclassic/maps/minimaps/${id}.png'}`;
+
+// ---- selection ---------------------------------------------------------------
+let routeDirty = true;
+function setSel(ids, on) {
+  for (const id of ids) on ? selected.add(id) : selected.delete(id);
+  save();
+  routeDirty = true;
+  updateCount();
+}
+function updateCount() {
+  const n = selected.size;
+  $("#selCount").textContent = `${n} selected`;
+  $("#planCount").textContent = n ? `(${n})` : "";
+  $("#nextbar").classList.toggle("on", n > 0);
+  $("#nextInfo").innerHTML = `<b>${n}</b> quest${n === 1 ? "" : "s"} selected`;
+}
 
 // ---- quests page -------------------------------------------------------------
 const isRepeat = (q) => q.flags.includes("daily") || q.flags.includes("weekly") || q.flags.includes("repeatable");
@@ -56,6 +92,7 @@ function visibleQuests() {
     if (state.onlySelected && !selected.has(q.id)) return false;
     if (state.regions.length && !state.regions.includes(q.region)) return false;
     if (q.lv < state.lvMin || q.lv > state.lvMax) return false;
+    if (state.fitLevel && q.lv > state.level) return false;
     if (s) {
       const hay = `${q.name} ${q.chain || ""} ${q.npc} ${q.end} ${q.need.map((n) => n.nm).join(" ")}`.toLowerCase();
       if (!hay.includes(s)) return false;
@@ -69,48 +106,76 @@ function needSummary(q) {
   return q.need.map((n) => `${n.c}× ${n.nm}`).join(", ");
 }
 
-function questCard(q) {
+function questTags(q) {
   const tags = [];
   if (isEvent(q)) tags.push(`<span class="tag event">event</span>`);
   if (isRepeat(q)) tags.push(`<span class="tag">${q.flags.includes("daily") ? "daily" : q.flags.includes("weekly") ? "weekly" : "repeat"}</span>`);
   if (q.jobs.length && !q.jobs.includes("Beginner")) tags.push(`<span class="tag">${esc(q.jobs.join("/"))}</span>`);
-  return `<label class="q ${selected.has(q.id) ? "on" : ""}" data-id="${q.id}">
-    <input type="checkbox" ${selected.has(q.id) ? "checked" : ""}>
+  return tags.join("");
+}
+
+function questCard(q) {
+  const on = selected.has(q.id);
+  const over = q.lv > state.level;
+  return `<label class="q ${on ? "on" : ""}" data-id="${q.id}">
+    <input type="checkbox" ${on ? "checked" : ""}>
     ${npcImg(q.npc)}
-    <span><div class="qname">${esc(q.name)}</div>
-      <div class="qnpc">${esc(q.npc || "No NPC")} · ${esc(npcWhere(q.npc))}</div>
+    <span class="qmid"><div class="qname">${esc(q.name)}</div>
+      <div class="qnpc">${esc(q.npc || "No NPC")} · ${npcWhere(q.npc)}</div>
       <div class="qneed" title="${esc(needSummary(q))}">${esc(needSummary(q))}</div></span>
-    <span class="qside"><span class="lv">Lv ${q.lv}</span>${tags.join("")}<button class="info" data-info="${q.id}" title="Details">ⓘ</button></span>
+    <span class="qside"><span class="lv ${over ? "over" : ""}" title="${over ? "Above your level" : ""}">Lv ${q.lv}</span>${questTags(q)}<button class="info" data-info="${q.id}" title="Details">ⓘ</button></span>
   </label>`;
 }
 
+// Groups for the current sort: [{key, title(html), quests}]
+function groupQuests(list) {
+  const groups = new Map();
+  const add = (key, title, q) => {
+    if (!groups.has(key)) groups.set(key, { key, title, quests: [] });
+    groups.get(key).quests.push(q);
+  };
+  if (state.sortBy === "name") {
+    const clean = (s) => s.replace(/^\[[^\]]*\]\s*/, "");
+    list = [...list].sort((a, b) => clean(a.name).localeCompare(clean(b.name)) || a.lv - b.lv);
+    for (const q of list) {
+      const c = clean(q.name)[0]?.toUpperCase() || "#";
+      const k = /[A-Z]/.test(c) ? c : "#";
+      add(k, `<span class="letter">${k}</span>`, q);
+    }
+    return [...groups.values()];
+  }
+  if (state.sortBy === "npc") {
+    list = [...list].sort((a, b) => !a.npc - !b.npc || (a.npc || "").localeCompare(b.npc || "") || a.lv - b.lv || a.name.localeCompare(b.name));
+    for (const q of list) {
+      const n = q.npc || "";
+      add(n, n ? `${npcImg(n, "npcmini")} ${esc(n)} <span class="muted small">· ${npcWhere(n)}</span>` : "No NPC", q);
+    }
+    return [...groups.values()];
+  }
+  for (const q of list) add(q.region, esc(regionName(q.region)), q);
+  const order = REGION_ORDER.filter((r) => groups.has(r)).concat([...groups.keys()].filter((r) => !REGION_ORDER.includes(r)));
+  return order.map((r) => {
+    const g = groups.get(r);
+    g.quests.sort((a, b) => a.lv - b.lv || a.name.localeCompare(b.name));
+    return g;
+  });
+}
+
+let lastGroups = new Map();
 function renderQuests() {
   const list = visibleQuests();
-  const groups = new Map();
-  for (const q of list) {
-    if (!groups.has(q.region)) groups.set(q.region, []);
-    groups.get(q.region).push(q);
-  }
+  const groups = groupQuests(list);
+  lastGroups = new Map(groups.map((g) => [g.key, g.quests.map((q) => q.id)]));
   let html = "";
-  for (const r of REGION_ORDER.filter((r) => groups.has(r)).concat([...groups.keys()].filter((r) => !REGION_ORDER.includes(r)))) {
-    const qs = groups.get(r).sort((a, b) => a.lv - b.lv || a.name.localeCompare(b.name));
-    const n = qs.filter((q) => selected.has(q.id)).length;
-    html += `<div class="qgroup">${esc(regionName(r))} <span class="muted">${n}/${qs.length}</span>
-      <button class="btn ghost" data-grp="${r}" data-v="1">select all</button><button class="btn ghost" data-grp="${r}" data-v="0">none</button></div>`;
-    html += qs.map(questCard).join("");
+  for (const g of groups) {
+    const n = g.quests.filter((q) => selected.has(q.id)).length;
+    html += `<div class="qgroup"><span class="gtitle">${g.title}</span> <span class="muted">${n}/${g.quests.length}</span>
+      <button class="btn ghost small" data-grp="${esc(g.key)}" data-v="1">select all</button><button class="btn ghost small" data-grp="${esc(g.key)}" data-v="0">none</button></div>`;
+    html += g.quests.map(questCard).join("");
   }
   $("#qlist").innerHTML = html || `<div class="empty">No quests match these filters.</div>`;
   $("#listInfo").textContent = `${list.length} of ${data.quests.length} quests shown`;
   updateCount();
-}
-function updateCount() {
-  $("#selCount").textContent = `${selected.size} selected`;
-}
-
-function setSel(ids, on) {
-  for (const id of ids) on ? selected.add(id) : selected.delete(id);
-  save();
-  routeDirty = true;
 }
 
 function questDialog(id) {
@@ -122,25 +187,27 @@ function questDialog(id) {
         .map((n) => {
           const k = P.needKind(n);
           const icon = n.k === "item" ? itemIcon(n.id) : mobIcon(n.id);
-          const where = [...(P.needMaps(n)?.keys() || [])].slice(0, 3).map(mapName).join(", ");
-          return `<li>${icon}${n.c}× ${esc(n.nm)}<span class="muted">${kindLabel[k] || ""}${where ? ` — ${esc(where)}` : ""}</span></li>`;
+          const where = [...(P.needMaps(n)?.keys() || [])].slice(0, 3).map((m) => mapLink(m)).join(", ");
+          return `<li>${icon}${n.c}× ${esc(n.nm)}<span class="muted">${kindLabel[k] || ""}${where ? ` — ${where}` : ""}</span></li>`;
         })
         .join("")}</ul>`
     : `<p class="muted">No items or monsters needed.</p>`;
   const rewards = [q.exp && `${fmt(q.exp)} EXP`, q.meso && `${fmt(q.meso)} mesos`, q.fame && `+${q.fame} fame`, ...q.get.map(([i, c]) => `${c}× ${data.items[i] || i}`)].filter(Boolean);
   const dlg = $("#questDlg");
   dlg.innerHTML = `<div class="dhead">${npcImg(q.npc)}<div><h3>${esc(q.name)}</h3><div class="muted">Lv ${q.lv} · ${esc(regionName(q.region))}${q.chain ? ` · part of “${esc(q.chain)}”` : ""}</div></div><button class="btn ghost" data-close>✕</button></div>
-    <p><b>Start:</b> ${esc(q.npc || "—")} <span class="muted">(${esc(npcWhere(q.npc))})</span><br><b>Turn in:</b> ${esc(q.end || "—")} <span class="muted">(${esc(npcWhere(q.end))})</span></p>
+    <div class="dnpcs">
+      <div>${npcImg(q.npc, "npcmini")}<div><b>Start</b> ${esc(q.npc || "—")}<br><span class="muted">${npcWhere(q.npc)}</span></div></div>
+      <div>${npcImg(q.end, "npcmini")}<div><b>Turn in</b> ${esc(q.end || "—")}<br><span class="muted">${npcWhere(q.end)}</span></div></div>
+    </div>
     ${q.desc ? `<p class="muted">${esc(q.desc)}</p>` : ""}
     <b>Needs</b>${needs}
     ${pre.length ? `<b>Requires first</b><ul>${pre.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
     ${rewards.length ? `<b>Rewards</b><p>${esc(rewards.join(" · "))}</p>` : ""}
     <label class="chip ${selected.has(id) ? "on" : ""}" data-toggle="${id}">${selected.has(id) ? "Selected" : "Select this quest"}</label>`;
-  dlg.showModal();
+  if (!dlg.open) dlg.showModal();
 }
 
 // ---- route page --------------------------------------------------------------
-let routeDirty = true;
 function renderRoute() {
   if (!routeDirty) return;
   routeDirty = false;
@@ -148,7 +215,7 @@ function renderRoute() {
   if (!ids.length) {
     $("#routeSummary").innerHTML = "";
     $("#routeSkipped").innerHTML = "";
-    $("#route").innerHTML = `<div class="empty panel">Select quests on the <a href="#quests">Quests</a> page first.</div>`;
+    $("#route").innerHTML = `<div class="empty panel">Select quests on the <a href="#quests">Pick quests</a> page first.</div>`;
     return;
   }
   const r = P.plan(ids, { level: state.level, levelMode: state.levelMode, start: state.start || null });
@@ -175,12 +242,18 @@ function renderRoute() {
         return `<li class="stop levelup"><div>⬆️ <b>Level up to ${s.actions[0].lv}</b> <span class="muted">— the next quests unlock at this level.</span></div></li>`;
       const m = data.maps[s.map];
       const far = s.travel >= 8;
-      const via = s.path && s.path.length > 2 ? s.path.slice(1, -1).map(mapName) : [];
+      const via = s.path && s.path.length > 2 ? s.path.slice(1, -1) : [];
+      const viaShown = via.length > 8 ? [...via.slice(0, 4), null, ...via.slice(-3)] : via;
+      const npcsHere = new Set();
       const acts = s.actions
         .map((a) => {
           if (a.t === "level") return `<div class="act"><span class="ico">⬆️</span><span class="verb">Level</span> reach level ${a.lv} for the next quests</div>`;
-          if (a.t === "accept") return `<div class="act accept"><span class="ico">❗</span><span class="verb">Accept</span>${qa(a.q)} <span class="muted">from ${esc(P.qById.get(a.q).npc || "—")}</span></div>`;
-          if (a.t === "turnin") return `<div class="act turnin"><span class="ico">✅</span><span class="verb">Turn in</span>${qa(a.q)} <span class="muted">to ${esc(P.qById.get(a.q).end || "—")}</span></div>`;
+          if (a.t === "accept" || a.t === "turnin") {
+            const q = P.qById.get(a.q);
+            const who = a.t === "accept" ? q.npc : q.end;
+            if (who) npcsHere.add(who);
+            return `<div class="act ${a.t}"><span class="ico">${a.t === "accept" ? "❗" : "✅"}</span><span class="verb">${a.t === "accept" ? "Accept" : "Turn in"}</span>${qa(a.q)} <span class="muted">${a.t === "accept" ? "from" : "to"} ${esc(who || "—")}</span></div>`;
+          }
           // Merge hunts: kills of the same monster count once; items add up.
           const kills = new Map(), items = new Map();
           for (const h of a.list) {
@@ -195,12 +268,14 @@ function renderRoute() {
           return `<div class="act hunt"><span class="ico">⚔️</span><span class="verb">Hunt</span>${pills.join(" ")} <span class="muted">for ${qs.length} quest${qs.length > 1 ? "s" : ""}</span></div>`;
         })
         .join("");
+      const faces = [...npcsHere].map((n) => `<span class="face" title="${esc(n)}">${npcImg(n, "npcmini")}<small>${esc(n)}</small></span>`).join("");
       return `<li class="stop"><div>
-        <div class="smap"><b>${esc(m?.n || s.map)}</b><span class="street">${esc(m?.s || "")} · ${esc(regionName(m?.r))}</span>
+        <div class="smap"><b>${mapLink(s.map)}</b><span class="street">${esc(m?.s || "")} · ${esc(regionName(m?.r))}</span>
           ${s.travel ? `<span class="travel ${far ? "far" : ""}">${s.travel} map${s.travel > 1 ? "s" : ""} away</span>` : ""}</div>
+        ${faces ? `<div class="faces">${faces}</div>` : ""}
         <div class="acts">${acts}</div>
-        ${via.length ? `<div class="pathline">via ${esc(via.length > 8 ? [...via.slice(0, 4), "…", ...via.slice(-3)].join(" → ") : via.join(" → "))}</div>` : ""}
-      </div></li>`;
+        ${via.length ? `<div class="pathline">via ${viaShown.map((v) => (v ? mapLink(v) : "…")).join(" → ")}</div>` : ""}
+      </div><img class="stopmap" loading="lazy" alt="" src="${minimap(s.map)}" onerror="${mapImgErr(s.map, "this.remove()")}"></li>`;
     })
     .join("");
 }
@@ -211,9 +286,9 @@ function renderSupplies() {
   const srcText = (e) => {
     if (e.kind === "quest") return "Given by another quest";
     if (e.kind === "other") return "Buy, craft or other source";
-    const mobs = e.sources.map((s) => `${data.mobs[s.mob]?.name || s.mob} (${(s.p * 100).toFixed(s.p < 0.01 ? 2 : 1)}%)`).join(", ");
-    const maps = e.maps.map((m) => mapName(m.map)).join(", ");
-    return `${mobs}${maps ? `<br>Best maps: ${esc(maps)}` : ""}`;
+    const mobs = e.sources.map((s) => `${esc(data.mobs[s.mob]?.name || s.mob)} (${(s.p * 100).toFixed(s.p < 0.01 ? 2 : 1)}%)`).join(", ");
+    const maps = e.maps.map((m) => mapLink(m.map)).join(", ");
+    return `${mobs}${maps ? `<br>Best maps: ${maps}` : ""}`;
   };
   $("#itemTable").innerHTML = req.items.length
     ? `<tr><th>Item</th><th style="text-align:right">Total</th><th>Where</th></tr>` +
@@ -224,19 +299,29 @@ function renderSupplies() {
   $("#killTable").innerHTML = req.kills.length
     ? `<tr><th>Monster</th><th style="text-align:right">Kills</th><th>Where</th></tr>` +
       req.kills
-        .map((e) => `<tr><td>${mobIcon(e.id)}${esc(e.name)} <span class="muted">Lv ${data.mobs[e.id]?.level ?? "?"}</span><div class="src">${e.quests.length} quest${e.quests.length > 1 ? "s" : ""}${e.quests.length > 1 ? ` · ${fmt(e.sum)} if done one by one` : ""}</div></td><td class="n">${fmt(e.max)}</td><td class="src">${esc(e.maps.map((m) => mapName(m.map)).join(", ") || "Unknown")}</td></tr>`)
+        .map((e) => `<tr><td>${mobIcon(e.id)}${esc(e.name)} <span class="muted">Lv ${data.mobs[e.id]?.level ?? "?"}</span><div class="src">${e.quests.length} quest${e.quests.length > 1 ? "s" : ""}${e.quests.length > 1 ? ` · ${fmt(e.sum)} if done one by one` : ""}</div></td><td class="n">${fmt(e.max)}</td><td class="src">${e.maps.map((m) => mapLink(m.map)).join(", ") || "Unknown"}</td></tr>`)
         .join("")
     : `<tr><td class="muted">No monsters to hunt.</td></tr>`;
 }
 
 // ---- navigation --------------------------------------------------------------
-function show(page) {
-  if (!["quests", "route", "supplies"].includes(page)) page = "quests";
+let here, scan;
+function show(hash) {
+  let [page, arg] = hash.split("/");
+  if (!PAGES.includes(page)) page = "quests";
   document.querySelectorAll(".page").forEach((p) => p.classList.toggle("on", p.id === `page-${page}`));
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.page === page));
   if (page === "route") renderRoute();
   if (page === "supplies") renderSupplies();
+  if (page === "here") here.open(arg);
   window.scrollTo({ top: 0 });
+}
+
+// Called when something outside the quest page changed the selection.
+function selectionChanged() {
+  renderQuests();
+  if (location.hash.startsWith("#route")) renderRoute();
+  if (location.hash.startsWith("#here")) here.render();
 }
 
 // ---- boot --------------------------------------------------------------------
@@ -249,17 +334,39 @@ async function boot() {
   // Drop stale ids from older data.
   for (const id of [...selected]) if (!P.qById.has(id)) selected.delete(id);
 
+  const ctx = {
+    data, P, state, selected, save, setSel, selectionChanged, esc, fmt, $,
+    npcImg, mobIcon, itemIcon, mapLink, mapName, minimap, mapImgErr, regionName, isEvent, isRepeat, questTags,
+    showQuest: questDialog,
+  };
+  initMapTip(ctx);
+  here = initHere(ctx);
+  scan = initScan(ctx);
+
   // Filters
   const regions = REGION_ORDER.filter((r) => data.quests.some((q) => q.region === r));
   $("#regionChips").innerHTML = regions.map((r) => `<span class="chip ${state.regions.includes(r) ? "on" : ""}" data-region="${r}">${esc(regionName(r))}</span>`).join("");
   $("#search").value = state.search;
   $("#lvMin").value = state.lvMin;
   $("#lvMax").value = state.lvMax;
-  $("#chipEvents").classList.toggle("on", state.showEvents);
-  $("#chipRepeat").classList.toggle("on", state.showRepeat);
-  $("#chipSelected").classList.toggle("on", state.onlySelected);
+  $("#sortBy").value = state.sortBy;
+  for (const [el, key] of [["#chipEvents", "showEvents"], ["#chipRepeat", "showRepeat"], ["#chipSelected", "onlySelected"], ["#chipFit", "fitLevel"]]) {
+    $(el).classList.toggle("on", !!state[key]);
+    $(el).addEventListener("click", () => {
+      state[key] = !state[key];
+      $(el).classList.toggle("on", state[key]);
+      save();
+      renderQuests();
+    });
+  }
   $("#myLevel").value = state.level;
   $("#levelMode").value = state.levelMode;
+  $("#howto").hidden = !!state.hideHowto;
+  $("#hideHowto").onclick = () => {
+    state.hideHowto = true;
+    $("#howto").hidden = true;
+    save();
+  };
   const towns = Object.entries(data.maps)
     .filter(([, m]) => m.t && ["MapleIsland", "VictoriaIsland", "Ossyria"].includes(m.r) && !/shop|store|house|surgery|salon|skin|hotel|<|department/i.test(m.n))
     .sort((a, b) => REGION_ORDER.indexOf(a[1].r) - REGION_ORDER.indexOf(b[1].r) || a[1].n.localeCompare(b[1].n));
@@ -285,6 +392,11 @@ async function boot() {
       save();
       renderQuests();
     });
+  $("#sortBy").addEventListener("change", (e) => {
+    state.sortBy = e.target.value;
+    save();
+    renderQuests();
+  });
   $("#regionChips").addEventListener("click", (e) => {
     const r = e.target.closest("[data-region]")?.dataset.region;
     if (!r) return;
@@ -293,16 +405,6 @@ async function boot() {
     save();
     renderQuests();
   });
-  const flagChip = (el, key) =>
-    el.addEventListener("click", () => {
-      state[key] = !state[key];
-      el.classList.toggle("on", state[key]);
-      save();
-      renderQuests();
-    });
-  flagChip($("#chipEvents"), "showEvents");
-  flagChip($("#chipRepeat"), "showRepeat");
-  flagChip($("#chipSelected"), "onlySelected");
 
   $("#selVisible").onclick = () => (setSel(visibleQuests().map((q) => q.id), true), renderQuests());
   $("#unselVisible").onclick = () => (setSel(visibleQuests().map((q) => q.id), false), renderQuests());
@@ -314,6 +416,7 @@ async function boot() {
   };
 
   $("#qlist").addEventListener("click", (e) => {
+    if (e.target.closest(".mapref")) return; // map links navigate, they don't tick the quest
     const info = e.target.closest("[data-info]");
     if (info) {
       e.preventDefault();
@@ -321,18 +424,21 @@ async function boot() {
     }
     const grp = e.target.closest("[data-grp]");
     if (grp) {
-      setSel(visibleQuests().filter((q) => q.region === grp.dataset.grp).map((q) => q.id), grp.dataset.v === "1");
+      setSel(lastGroups.get(grp.dataset.grp) || [], grp.dataset.v === "1");
       return renderQuests();
     }
     const card = e.target.closest(".q");
     if (!card || e.target.tagName !== "INPUT") return;
     setSel([card.dataset.id], e.target.checked);
     card.classList.toggle("on", e.target.checked);
-    updateCount();
   });
   document.addEventListener("click", (e) => {
-    const info = e.target.closest("#page-route [data-info]");
-    if (info) questDialog(info.dataset.info);
+    const info = e.target.closest("#page-route [data-info], #page-here [data-info], #scanPanel [data-info]");
+    if (info) {
+      e.preventDefault();
+      questDialog(info.dataset.info);
+    }
+    if (e.target.closest("#questDlg .mapref")) $("#questDlg").close();
   });
   $("#questDlg").addEventListener("click", (e) => {
     const dlg = $("#questDlg");
@@ -342,19 +448,26 @@ async function boot() {
       const id = tog.dataset.toggle;
       setSel([id], !selected.has(id));
       dlg.close();
-      renderQuests();
-      if (location.hash === "#route") renderRoute();
+      selectionChanged();
     }
   });
 
-  const routeOpt = (id, key, num) =>
+  $("#myLevel").addEventListener("change", (e) => {
+    state.level = Math.min(200, Math.max(1, Number(e.target.value) || 1));
+    e.target.value = state.level;
+    save();
+    routeDirty = true;
+    renderQuests();
+    if (location.hash.startsWith("#route")) renderRoute();
+    if (location.hash.startsWith("#here")) here.render();
+  });
+  const routeOpt = (id, key) =>
     $(id).addEventListener("change", (e) => {
-      state[key] = num ? Math.max(1, Number(e.target.value) || 1) : e.target.value;
+      state[key] = e.target.value;
       save();
       routeDirty = true;
       renderRoute();
     });
-  routeOpt("#myLevel", "level", true);
   routeOpt("#levelMode", "levelMode");
   routeOpt("#startMap", "start");
 
