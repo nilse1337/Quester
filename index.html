@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quester · MS Classic Quest Planner</title>
+  <meta name="description" content="Plan every quest in MapleStory Classic World with the fewest map changes. Pick your quests, see everything you need and follow the most efficient route.">
+  <meta name="theme-color" content="#f59e0b">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📜</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Fredoka:wght@600;700&family=Nunito:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="#quests">
+      <span class="logo">📜</span>
+      <span class="title"><b class="pxbrand">quester<i>.</i></b><small>MS Classic Quest Planner</small></span>
+    </a>
+    <nav class="nav" id="nav">
+      <a href="#quests" data-page="quests" class="on">📜 Quests</a>
+      <a href="#route" data-page="route">🧭 Route</a>
+      <a href="#supplies" data-page="supplies">🧰 Supplies</a>
+    </nav>
+    <div class="hdr-right">
+      <span class="sel-count" id="selCount">0 selected</span>
+      <a class="btn primary" href="#route" data-page="route">🧭 Plan my route</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- QUESTS -->
+    <section class="page on" id="page-quests">
+      <div class="sechead" data-c="quests"><b>Quests</b><span class="sh-sub">tick the quests you still want to do — everything else is calculated from this</span></div>
+      <div class="panel toolbar">
+        <div class="search"><span>🔍</span><input id="search" type="search" placeholder="Search quest, NPC or item…" autocomplete="off"></div>
+        <div class="chips" id="regionChips"></div>
+        <div class="chips">
+          <label class="lvl">Lv <input id="lvMin" type="number" min="0" max="200" value="0"> – <input id="lvMax" type="number" min="0" max="200" value="200"></label>
+          <span class="chip" data-flag="event" id="chipEvents">Events</span>
+          <span class="chip" data-flag="repeat" id="chipRepeat">Daily / weekly</span>
+          <span class="chip" data-flag="selected" id="chipSelected">Only selected</span>
+        </div>
+        <div class="actions">
+          <button class="btn" id="selVisible">☑ Select shown</button>
+          <button class="btn" id="unselVisible">☐ Unselect shown</button>
+          <button class="btn ghost" id="selAll">Select all quests</button>
+          <button class="btn ghost" id="selNone">Clear</button>
+        </div>
+      </div>
+      <div class="note" id="listInfo"></div>
+      <div class="qlist" id="qlist"></div>
+    </section>
+
+    <!-- ROUTE -->
+    <section class="page" id="page-route">
+      <div class="sechead" data-c="route"><b>Route</b><span class="sh-sub">the order with the fewest map changes — accept everything first so every monster is hunted only once</span></div>
+      <div class="panel toolbar">
+        <label class="field">Your level <input id="myLevel" type="number" min="1" max="200" value="1"></label>
+        <label class="field">Levels
+          <select id="levelMode">
+            <option value="progressive">Follow my level (quests unlock as you level)</option>
+            <option value="ignore">Ignore levels (shortest route)</option>
+          </select>
+        </label>
+        <label class="field">Start at
+          <select id="startMap"><option value="">Automatic</option></select>
+        </label>
+      </div>
+      <div class="summary" id="routeSummary"></div>
+      <div id="routeSkipped"></div>
+      <ol class="route" id="route"></ol>
+    </section>
+
+    <!-- SUPPLIES -->
+    <section class="page" id="page-supplies">
+      <div class="sechead" data-c="supplies"><b>Supplies</b><span class="sh-sub">everything the selected quests ask for, added up</span></div>
+      <div class="supplies">
+        <div class="panel card" data-c="items">
+          <h3>📦 Items to collect</h3>
+          <div class="note">Item counts are added up: each quest takes its own items.</div>
+          <table class="tbl" id="itemTable"></table>
+        </div>
+        <div class="panel card" data-c="kills">
+          <h3>⚔️ Monsters to hunt</h3>
+          <div class="note">A kill counts for every active quest that needs that monster, so you only need the highest count when you hunt them together.</div>
+          <table class="tbl" id="killTable"></table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="questDlg" class="panel"></dialog>
+
+  <footer>
+    <div><b>Quester</b> · <span id="dataInfo">loading data…</span></div>
+    <div class="muted">Quest, map and drop data from <a href="https://meowdb.com/msclassic/quest-tracker/all" target="_blank" rel="noopener">MeowDB</a>, drop rates from <a href="https://damagecheck.it" target="_blank" rel="noopener">damagecheck.it</a>, images from <a href="https://maplestory.io" target="_blank" rel="noopener">maplestory.io</a>. Fan-made tool, not affiliated with Nexon. MapleStory is a trademark of Nexon.</div>
+  </footer>
+
+  <script type="module" src="assets/app.js"></script>
+</body>
+</html>

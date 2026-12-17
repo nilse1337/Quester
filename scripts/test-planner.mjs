@@ -1,0 +1,56 @@
+// Sanity checks for the planner against the real data file.
+// Usage: node scripts/test-planner.mjs
+import { readFile } from "node:fs/promises";
+import assert from "node:assert/strict";
+import { createPlanner } from "../assets/planner.js";
+
+const data = JSON.parse(await readFile(new URL("../data/quester.json", import.meta.url), "utf8"));
+const P = createPlanner(data);
+const normal = data.quests.filter((q) => !q.flags.some((f) => ["event", "daily", "weekly"].includes(f)));
+
+// 1. Every selected quest is either planned or reported as skipped.
+const all = normal.map((q) => q.id);
+let t = performance.now();
+const r = P.plan(all);
+const ri = P.plan(all, { levelMode: "ignore" });
+console.log(`ignore-level mode: ${ri.mapCount} stops, ${ri.totalMoves} map changes`);
+const ms = performance.now() - t;
+const planned = new Set(r.steps.flatMap((s) => s.actions.filter((a) => a.t === "turnin").map((a) => a.q)));
+for (const id of all) assert.ok(planned.has(id) || r.skipped.some((s) => s.id === id), `quest ${id} lost`);
+console.log(`all ${all.length} quests: ${r.mapCount} stops, ${r.totalMoves} map changes, ${r.skipped.length} skipped, ${ms.toFixed(0)} ms`);
+
+// 2. Order is valid: accept before hunt before turn-in, prerequisites first.
+const seen = new Map();
+r.steps.forEach((s, i) =>
+  s.actions.forEach((a) => {
+    if (a.t === "level") return;
+    if (a.t === "accept") seen.set(a.q, "accepted");
+    if (a.t === "hunt") for (const h of a.list) assert.equal(seen.get(h.q), "accepted", `hunt before accept ${h.q}`);
+    if (a.t === "turnin") {
+      assert.equal(seen.get(a.q), "accepted", `turn in before accept ${a.q}`);
+      const q = P.qById.get(a.q);
+      for (const p of q.pre) if (all.includes(p)) assert.equal(seen.get(p), "done", `prereq ${p} of ${a.q}`);
+      seen.set(a.q, "done");
+    }
+  })
+);
+
+// 3. No monster hunted twice for quests that could have been accepted together:
+//    count how often the same mob is hunted on separate visits.
+const huntVisits = new Map();
+for (const s of r.steps)
+  for (const a of s.actions)
+    if (a.t === "hunt")
+      for (const h of a.list) for (const m of h.mobs) huntVisits.set(m, (huntVisits.get(m) || 0) + 1);
+const repeat = [...huntVisits.values()].filter((n) => n > 1).length;
+console.log(`monsters hunted on more than one visit: ${repeat} of ${huntVisits.size}`);
+
+// 4. Small selection: Maple Island starter quests should stay on Maple Island.
+const maple = normal.filter((q) => q.region === "MapleIsland").map((q) => q.id);
+const rm = P.plan(maple);
+console.log(`Maple Island ${maple.length} quests: ${rm.mapCount} stops, ${rm.totalMoves} map changes, skipped ${rm.skipped.length}`);
+assert.ok(rm.steps.every((s) => data.maps[s.map].r === "MapleIsland"), "left Maple Island");
+
+const req = P.requirements(all);
+console.log(`requirements: ${req.items.length} items, ${req.kills.length} monsters`);
+console.log("ok");
