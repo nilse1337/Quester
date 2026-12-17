@@ -19,54 +19,122 @@
       <span class="title"><b class="pxbrand">quester<i>.</i></b><small>MS Classic Quest Planner</small></span>
     </a>
     <nav class="nav" id="nav">
-      <a href="#quests" data-page="quests" class="on">📜 Quests</a>
-      <a href="#route" data-page="route">🧭 Route</a>
-      <a href="#supplies" data-page="supplies">🧰 Supplies</a>
+      <a href="#quests" data-page="quests" class="on"><i>1</i> Pick quests</a>
+      <a href="#route" data-page="route"><i>2</i> Route</a>
+      <a href="#supplies" data-page="supplies"><i>3</i> Supplies</a>
+      <a href="#here" data-page="here" class="side">📍 Where am I?</a>
     </nav>
     <div class="hdr-right">
+      <label class="field mylv" title="Your character level. Used by the level filter, the map helper and the route.">My level <input id="myLevel" type="number" min="1" max="200" value="1"></label>
       <span class="sel-count" id="selCount">0 selected</span>
-      <a class="btn primary" href="#route" data-page="route">🧭 Plan my route</a>
     </div>
   </header>
 
   <main>
     <!-- QUESTS -->
     <section class="page on" id="page-quests">
-      <div class="sechead" data-c="quests"><b>Quests</b><span class="sh-sub">tick the quests you still want to do — everything else is calculated from this</span></div>
+      <div class="howto panel" id="howto">
+        <div class="hstep"><i>1</i><div><b>Set your level</b><span>top right</span></div></div>
+        <div class="hstep"><i>2</i><div><b>Pick quests</b><span>tick them, <a href="#" data-open-scan>scan your game</a> or use <a href="#here">Where am I?</a></span></div></div>
+        <div class="hstep"><i>3</i><div><b>Plan route</b><span>fewest map changes</span></div></div>
+        <div class="hstep"><i>4</i><div><b>Check supplies</b><span>everything to collect</span></div></div>
+        <button class="btn ghost" id="hideHowto" title="Hide">✕</button>
+      </div>
+
       <div class="panel toolbar">
-        <div class="search"><span>🔍</span><input id="search" type="search" placeholder="Search quest, NPC or item…" autocomplete="off"></div>
-        <div class="chips" id="regionChips"></div>
-        <div class="chips">
-          <label class="lvl">Lv <input id="lvMin" type="number" min="0" max="200" value="0"> – <input id="lvMax" type="number" min="0" max="200" value="200"></label>
-          <span class="chip" data-flag="event" id="chipEvents">Events</span>
-          <span class="chip" data-flag="repeat" id="chipRepeat">Daily / weekly</span>
-          <span class="chip" data-flag="selected" id="chipSelected">Only selected</span>
+        <div class="row">
+          <div class="search"><span>🔍</span><input id="search" type="search" placeholder="Search quest, NPC, monster or item…" autocomplete="off"></div>
+          <button class="btn" id="scanBtn" data-open-scan title="Read quest names from your game window">📷 Scan game</button>
+          <a class="btn primary" href="#route" id="planBtn">🧭 Plan route <span id="planCount"></span></a>
         </div>
-        <div class="actions">
-          <button class="btn" id="selVisible">☑ Select shown</button>
-          <button class="btn" id="unselVisible">☐ Unselect shown</button>
-          <button class="btn ghost" id="selAll">Select all quests</button>
-          <button class="btn ghost" id="selNone">Clear</button>
+        <div class="row filters">
+          <label class="field">Sort
+            <select id="sortBy">
+              <option value="level">Level (by region)</option>
+              <option value="name">Quest name A–Z</option>
+              <option value="npc">NPC name A–Z</option>
+            </select>
+          </label>
+          <label class="field">Level <input id="lvMin" type="number" min="0" max="200" value="0"> – <input id="lvMax" type="number" min="0" max="200" value="200"></label>
+          <span class="chip" data-flag="fitLevel" id="chipFit" title="Only quests up to your level">Up to my level</span>
+          <span class="sep"></span>
+          <span class="chips" id="regionChips"></span>
+          <span class="sep"></span>
+          <span class="chip" data-flag="showEvents" id="chipEvents">Events</span>
+          <span class="chip" data-flag="showRepeat" id="chipRepeat">Daily / weekly</span>
+          <span class="chip" data-flag="onlySelected" id="chipSelected">Only selected</span>
+        </div>
+        <div class="row actions">
+          <span class="note" id="listInfo"></span>
+          <button class="btn small" id="selVisible">☑ Select shown</button>
+          <button class="btn small" id="unselVisible">☐ Unselect shown</button>
+          <button class="btn small ghost" id="selAll">Select all quests</button>
+          <button class="btn small ghost" id="selNone">Clear</button>
         </div>
       </div>
-      <div class="note" id="listInfo"></div>
+
+      <!-- screen scan -->
+      <div class="panel scan" id="scanPanel" hidden>
+        <div class="scan-head">
+          <h3>📷 Scan quests from your game</h3>
+          <button class="btn ghost" id="scanClose" title="Close">✕</button>
+        </div>
+        <ol class="scan-steps">
+          <li>Click <b>Share game window</b> and pick your MapleStory window.</li>
+          <li>Open your <b>Quest log</b> (Q) or the quest helper. Drag a box over the quest names on the preview for the best result.</li>
+          <li>Quester reads the names and records each quest in the order it sees them. Add them to your selection and plan the route.</li>
+        </ol>
+        <div class="scan-body">
+          <div class="scan-view">
+            <div class="scan-stage" id="scanStage">
+              <video id="scanVideo" muted playsinline></video>
+              <div class="scan-crop" id="scanCrop" hidden></div>
+              <div class="scan-empty" id="scanEmpty">No window shared yet</div>
+            </div>
+            <div class="row">
+              <button class="btn primary" id="scanShare">🖥️ Share game window</button>
+              <button class="btn" id="scanNow" disabled>🔎 Scan now</button>
+              <span class="chip" id="scanAuto" title="Scan every few seconds while the window is shared">Auto scan</span>
+              <button class="btn ghost" id="scanStop" disabled>Stop sharing</button>
+            </div>
+            <div class="note" id="scanStatus">Works in Chrome, Edge and Firefox on a computer. Nothing leaves your browser: the text is read on your own device.</div>
+          </div>
+          <div class="scan-found">
+            <div class="row"><b>Recorded quests</b> <span class="muted" id="scanCount"></span></div>
+            <ol class="scan-list" id="scanList"></ol>
+            <div class="row">
+              <button class="btn primary" id="scanAdd" disabled>➕ Add to my quests</button>
+              <button class="btn" id="scanOnly" disabled title="Replace your selection with only these quests">Plan only these</button>
+              <button class="btn ghost" id="scanClear">Clear</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="qlist" id="qlist"></div>
+      <div class="nextbar" id="nextbar">
+        <span id="nextInfo"></span>
+        <a class="btn primary" href="#route">Next: plan route →</a>
+      </div>
     </section>
 
     <!-- ROUTE -->
     <section class="page" id="page-route">
-      <div class="sechead" data-c="route"><b>Route</b><span class="sh-sub">the order with the fewest map changes — accept everything first so every monster is hunted only once</span></div>
+      <div class="sechead" data-c="route"><b>Route</b><span class="sh-sub">the order with the fewest map changes — accept everything first so every monster is hunted only once. Hover a map for directions.</span></div>
       <div class="panel toolbar">
-        <label class="field">Your level <input id="myLevel" type="number" min="1" max="200" value="1"></label>
-        <label class="field">Levels
-          <select id="levelMode">
-            <option value="progressive">Follow my level (quests unlock as you level)</option>
-            <option value="ignore">Ignore levels (shortest route)</option>
-          </select>
-        </label>
-        <label class="field">Start at
-          <select id="startMap"><option value="">Automatic</option></select>
-        </label>
+        <div class="row">
+          <label class="field">Levels
+            <select id="levelMode">
+              <option value="progressive">Follow my level (quests unlock as you level)</option>
+              <option value="ignore">Ignore levels (shortest route)</option>
+            </select>
+          </label>
+          <label class="field">Start at
+            <select id="startMap"><option value="">Automatic</option></select>
+          </label>
+          <a class="btn ghost" href="#quests">← Change quests</a>
+          <a class="btn" href="#supplies">Next: supplies →</a>
+        </div>
       </div>
       <div class="summary" id="routeSummary"></div>
       <div id="routeSkipped"></div>
@@ -89,9 +157,24 @@
         </div>
       </div>
     </section>
+
+    <!-- WHERE AM I -->
+    <section class="page" id="page-here">
+      <div class="sechead" data-c="here"><b>Where am I?</b><span class="sh-sub">enter the map you are on: see which monsters here are wanted by quests, and quests you can take and finish without coming back</span></div>
+      <div class="panel toolbar">
+        <div class="row">
+          <div class="search"><span>📍</span><input id="hereInput" type="search" list="mapList" placeholder="Type your current map, e.g. Ant Tunnel I" autocomplete="off"></div>
+          <datalist id="mapList"></datalist>
+          <span class="chip" id="hereFit" title="Hide quests above your level">Up to my level</span>
+          <span class="chip" id="hereRepeat">Include daily / events</span>
+        </div>
+      </div>
+      <div id="hereOut"><div class="empty panel">Pick a map to start. Tip: you can also click any map name on the Route page.</div></div>
+    </section>
   </main>
 
   <dialog id="questDlg" class="panel"></dialog>
+  <div class="maptip" id="maptip" hidden></div>
 
   <footer>
     <div><b>Quester</b> · <span id="dataInfo">loading data…</span></div>
