@@ -409,11 +409,13 @@ async function boot() {
   $("#selVisible").onclick = () => (setSel(visibleQuests().map((q) => q.id), true), renderQuests());
   $("#unselVisible").onclick = () => (setSel(visibleQuests().map((q) => q.id), false), renderQuests());
   $("#selAll").onclick = () => (setSel(data.quests.filter((q) => !isEvent(q) && !isRepeat(q)).map((q) => q.id), true), renderQuests());
-  $("#selNone").onclick = () => {
+  const clearSelection = () => {
     if (selected.size && !confirm(`Clear all ${selected.size} selected quests?`)) return;
     setSel([...selected], false);
-    renderQuests();
+    selectionChanged();
   };
+  $("#selNone").onclick = clearSelection;
+  $("#clearSel").onclick = clearSelection;
 
   $("#qlist").addEventListener("click", (e) => {
     if (e.target.closest(".mapref")) return; // map links navigate, they don't tick the quest
