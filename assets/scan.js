@@ -189,14 +189,25 @@ export function initScan(ctx) {
   };
 
   // ---- recorded list ----
+  // Grouped per area, like the quest log in the game; inside an area the recorded order is kept.
+  const AREAS = ["MapleIsland", "VictoriaIsland", "Ossyria", "Other", "Event"];
+  const area = (id) => P.qById.get(id)?.region || "Other";
+  const areaRank = (id) => {
+    const i = AREAS.indexOf(area(id));
+    return i < 0 ? AREAS.length : i;
+  };
   function renderList() {
     const list = state.scanned;
+    list.sort((a, b) => areaRank(a) - areaRank(b)); // stable: keeps the order inside an area
     $("#scanCount").textContent = list.length ? `${list.length}` : "";
+    let lastArea = null;
     $("#scanList").innerHTML = list.length
       ? list
           .map((id, i) => {
             const q = P.qById.get(id);
-            return `<li data-i="${i}">${npcImg(q.npc, "npcmini")}<span class="sname"><a class="qref" data-info="${id}">${esc(q.name)}</a><small class="muted">${esc(q.npc || "")} · Lv ${q.lv}${selected.has(id) ? " · ✓ selected" : ""}</small></span>
+            const head = q.region !== lastArea ? `<li class="sgroup">${esc(ctx.regionName(q.region))} <span class="muted">${list.filter((x) => area(x) === q.region).length}</span></li>` : "";
+            lastArea = q.region;
+            return `${head}<li data-i="${i}">${npcImg(q.npc, "npcmini")}<span class="sname"><a class="qref" data-info="${id}">${esc(q.name)}</a><small class="muted">${esc(q.npc || "")} · Lv ${q.lv}${selected.has(id) ? " · ✓ selected" : ""}</small></span>
               <span class="sbtn"><button class="btn ghost small" data-mv="-1" title="Move up">↑</button><button class="btn ghost small" data-mv="1" title="Move down">↓</button><button class="btn ghost small" data-rm title="Remove">✕</button></span></li>`;
           })
           .join("")
@@ -210,7 +221,7 @@ export function initScan(ctx) {
     const mv = e.target.closest("[data-mv]");
     if (mv) {
       const j = i + Number(mv.dataset.mv);
-      if (j < 0 || j >= list.length) return;
+      if (j < 0 || j >= list.length || area(list[j]) !== area(list[i])) return; // move inside its area
       [list[i], list[j]] = [list[j], list[i]];
     } else if (e.target.closest("[data-rm]")) list.splice(i, 1);
     else return;

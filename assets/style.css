@@ -315,6 +315,7 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .scan-list li[data-i]::before { counter-increment: sc; content: counter(sc); width: 20px; text-align: center; color: var(--accent2); font-family: Fredoka, Nunito, sans-serif; }
 .scan-list .sname { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .scan-list .sbtn { display: flex; }
+.scan-list li.sgroup { border: 0; background: none; padding: 6px 2px 0; font-family: Fredoka, Nunito, sans-serif; font-size: 13.5px; color: var(--text); gap: 6px; }
 .scan-list .empty-li { justify-content: center; border-style: dashed; }
 
 @media (max-width: 860px) {
