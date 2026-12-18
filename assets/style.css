@@ -186,6 +186,19 @@ dialog ul { padding-left: 18px; margin: 6px 0; }
 
 footer { border-top: 1px solid var(--line); padding: 16px 22px 26px; font-size: 12.5px; display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; }
 
+/* done quests */
+.qbtns { display: flex; gap: 8px; align-items: center; }
+.donebtn { background: none; border: 1px solid var(--line2); border-radius: 6px; color: var(--dim); cursor: pointer; font-size: 11px; padding: 0 5px; line-height: 18px; }
+.donebtn:hover { color: var(--good); border-color: var(--good); }
+.donegrp { grid-column: 1 / -1; margin-top: 18px; border: 1px solid var(--line); border-radius: 12px; background: #080a0f; padding: 10px 12px; }
+.donegrp summary { cursor: pointer; font-family: Fredoka, Nunito, sans-serif; font-size: 15px; color: var(--muted); }
+.donegrp .qlist { margin-top: 10px; }
+.q.isdone { cursor: default; background: #0a0d13; border-color: #1a1f2b; opacity: .6; grid-template-columns: 22px 54px 1fr auto; }
+.q.isdone:hover { opacity: .9; background: #0a0d13; }
+.q.isdone .qname { text-decoration: line-through; color: var(--muted); }
+.donemark { color: var(--good); text-align: center; }
+dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+
 /* how-to strip */
 .howto { display: grid; grid-template-columns: repeat(4, 1fr) auto; gap: 8px; padding: 10px 12px; margin: 18px 0 12px; align-items: center; }
 .hstep { display: flex; gap: 10px; align-items: center; font-size: 12.5px; }

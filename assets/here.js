@@ -61,6 +61,7 @@ export function initHere(ctx) {
     const mobQuests = new Map(mobs.map(([m]) => [m, []])); // mob -> [{q, need}]
     const full = [], part = [], talk = [];
     for (const q of data.quests) {
+      if (ctx.done.has(q.id)) continue;
       if (!state.hereRepeat && (isEvent(q) || isRepeat(q))) continue;
       if (state.hereFit && q.lv > state.level) continue;
       const hereNeeds = [];
