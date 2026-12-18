@@ -27,6 +27,7 @@ const state = Object.assign(
     levelMode: "progressive",
     start: "",
     hideHowto: false,
+    stepsDone: [],
     hereMap: "",
     hereFit: true,
     hereRepeat: false,
@@ -37,7 +38,8 @@ const state = Object.assign(
 );
 const selected = new Set(state.selected);
 const done = new Set(state.done);
-const save = () => localStorage.setItem(STORE, JSON.stringify({ ...state, selected: [...selected], done: [...done] }));
+const stepsDone = new Set(state.stepsDone);
+const save = () => localStorage.setItem(STORE, JSON.stringify({ ...state, selected: [...selected], done: [...done], stepsDone: [...stepsDone] }));
 
 let data, P, regionName;
 
@@ -318,7 +320,7 @@ function renderRoute() {
             const q = P.qById.get(a.q);
             const who = a.t === "accept" ? q.npc : q.end;
             if (who) npcsHere.add(who);
-            return `<div class="act ${a.t}"><span class="ico">${a.t === "accept" ? "❗" : "✅"}</span><span class="verb">${a.t === "accept" ? "Accept" : "Turn in"}</span>${qa(a.q)} <span class="muted">${a.t === "accept" ? "from" : "to"} ${esc(who || "—")}</span>${a.t === "turnin" ? `<button class="btn small ghost" data-done="${a.q}" title="Mark as done: it leaves the route">✔ Done</button>` : ""}</div>`;
+            return `<div class="act ${a.t}"><span class="ico">${a.t === "accept" ? "❗" : "✅"}</span><span class="verb">${a.t === "accept" ? "Accept" : "Turn in"}</span>${qa(a.q)} <span class="muted">${a.t === "accept" ? "from" : "to"} ${esc(who || "—")}</span>${a.t === "turnin" ? `<button class="btn small ghost" data-done="${a.q}" title="Mark this quest as done: it leaves the route">✔ Quest done</button>` : ""}</div>`;
           }
           // Merge hunts: kills of the same monster count once; items add up.
           const kills = new Map(), items = new Map();
@@ -335,13 +337,17 @@ function renderRoute() {
         })
         .join("");
       const faces = [...npcsHere].map((n) => `<span class="face" title="${esc(n)}">${npcImg(n, "npcmini")}<small>${esc(n)}</small></span>`).join("");
-      return `<li class="stop"><div>
+      // A stop is identified by its map and what you do there, so "done" survives re-planning.
+      const key = `${s.map}:${s.actions.map((a) => (a.q ? a.t + a.q : a.t === "hunt" ? "h" + a.list.map((h) => h.q).join(",") : a.t)).join("|")}`;
+      const isDone = stepsDone.has(key);
+      return `<li class="stop ${isDone ? "sdone" : ""}" data-key="${esc(key)}"><div>
         <div class="smap"><b>${mapLink(s.map)}</b><span class="street">${esc(m?.s || "")} · ${esc(regionName(m?.r))}</span>
           ${s.travel ? `<span class="travel ${far ? "far" : ""}">${s.travel} map${s.travel > 1 ? "s" : ""} away</span>` : ""}</div>
         ${faces ? `<div class="faces">${faces}</div>` : ""}
         <div class="acts">${acts}</div>
         ${via.length ? `<div class="pathline">via ${viaShown.map((v) => (v ? mapLink(v) : "…")).join(" → ")}</div>` : ""}
-      </div><img class="stopmap" loading="lazy" alt="" src="${minimap(s.map)}" onerror="${mapImgErr(s.map, "this.remove()")}"></li>`;
+      </div><div class="sright"><button class="btn small stepdone" data-stepdone title="${isDone ? "Open this step again" : "Collapse this step"}">${isDone ? "↺ Undo" : "✔ Done"}</button>
+        <img class="stopmap" loading="lazy" alt="" src="${minimap(s.map)}" onerror="${mapImgErr(s.map, "this.remove()")}"></div></li>`;
     })
     .join("");
 }
@@ -509,6 +515,19 @@ async function boot() {
     card.classList.toggle("on", e.target.checked);
   });
   document.addEventListener("click", (e) => {
+    const sd = e.target.closest("#route [data-stepdone]");
+    if (sd) {
+      const li = sd.closest(".stop");
+      const key = li.dataset.key;
+      const on = !stepsDone.has(key);
+      on ? stepsDone.add(key) : stepsDone.delete(key);
+      if (stepsDone.size > 2000) stepsDone.delete(stepsDone.values().next().value);
+      save();
+      li.classList.toggle("sdone", on);
+      sd.textContent = on ? "↺ Undo" : "✔ Done";
+      sd.title = on ? "Open this step again" : "Collapse this step";
+      return;
+    }
     const info = e.target.closest("#page-route [data-info], #page-here [data-info], #scanPanel [data-info]");
     if (info) {
       e.preventDefault();
