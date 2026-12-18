@@ -89,12 +89,35 @@ function setDone(ids, on) {
 }
 let ctxRef = null;
 
+// Everything the selected quests give back.
+function rewardTotals(ids) {
+  const t = { exp: 0, meso: 0, fame: 0, items: new Map() };
+  for (const id of ids) {
+    const q = P.qById.get(id);
+    if (!q) continue;
+    t.exp += q.exp || 0;
+    t.meso += q.meso || 0;
+    t.fame += q.fame || 0;
+    for (const [i, c] of q.get) if (c > 0) t.items.set(i, (t.items.get(i) || 0) + c);
+  }
+  return t;
+}
+function rewardLine(t) {
+  const n = [...t.items.values()].reduce((a, b) => a + b, 0);
+  return [
+    `<span class="rw" title="EXP">⭐ <b>${fmt(t.exp)}</b> EXP</span>`,
+    `<span class="rw" title="Mesos">💰 <b>${fmt(t.meso)}</b> mesos</span>`,
+    t.fame ? `<span class="rw" title="Fame">👍 <b>${fmt(t.fame)}</b> fame</span>` : "",
+    n ? `<span class="rw" title="${esc([...t.items].map(([i, c]) => `${c}× ${data.items[i] || i}`).join("\n"))}">🎁 <b>${fmt(n)}</b> item${n === 1 ? "" : "s"}</span>` : "",
+  ].join("");
+}
+
 function updateCount() {
   const n = selected.size;
   $("#selCount").textContent = `${n} selected`;
   $("#planCount").textContent = n ? `(${n})` : "";
   $("#nextbar").classList.toggle("on", n > 0);
-  $("#nextInfo").innerHTML = `<b>${n}</b> quest${n === 1 ? "" : "s"} selected`;
+  $("#nextInfo").innerHTML = `<span><b>${n}</b> quest${n === 1 ? "" : "s"} selected</span>${n ? `<span class="rwline">${rewardLine(rewardTotals([...selected]))}</span>` : ""}`;
 }
 
 // ---- quests page -------------------------------------------------------------
@@ -246,6 +269,7 @@ function renderRoute() {
   const ids = [...selected];
   if (!ids.length) {
     $("#routeSummary").innerHTML = "";
+    $("#routeRewards").innerHTML = "";
     $("#routeSkipped").innerHTML = "";
     $("#route").innerHTML = `<div class="empty panel">Select quests on the <a href="#quests">Pick quests</a> page first.</div>`;
     return;
@@ -261,6 +285,16 @@ function renderRoute() {
   ]
     .map(([k, v, s, c]) => `<div class="tile" style="--tc:${c}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`)
     .join("");
+  const skippedIds = new Set(r.skipped.map((x) => x.id));
+  const rw = rewardTotals(ids.filter((id) => !skippedIds.has(id)));
+  $("#routeRewards").innerHTML = `<div class="panel rewards"><h3>🏆 Rewards for this route</h3><div class="rwline big">${rewardLine(rw)}</div>${
+    rw.items.size
+      ? `<div class="rwitems">${[...rw.items]
+          .sort((a, b) => (data.items[a[0]] || "").localeCompare(data.items[b[0]] || ""))
+          .map(([i, c]) => `<span class="pill">${itemIcon(i)}${fmt(c)}× ${esc(data.items[i] || i)}</span>`)
+          .join("")}</div>`
+      : ""
+  }</div>`;
   $("#routeSkipped").innerHTML = r.skipped.length
     ? `<div class="panel warnbox">Not in the route: ${r.skipped
         .map((s) => `<a class="qref" data-info="${s.id}">${esc(P.qById.get(s.id).name)}</a> <span class="muted">(${esc(s.why)})</span>`)
