@@ -1,0 +1,12 @@
+# Quester login + sync worker. Deployed by .github/workflows/deploy-worker.yml,
+# which fills in the KV namespace id (it creates the namespace the first time).
+name = "quester-auth"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://nilse1337.github.io,http://localhost:8765"
+
+[[kv_namespaces]]
+binding = "DATA"
+id = "KV_NAMESPACE_ID"
