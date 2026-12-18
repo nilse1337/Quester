@@ -26,6 +26,20 @@ Map pictures and monster sprites are copied from MeowDB into `img/` by `scripts/
 
 The GitHub Action in `.github/workflows/update-and-deploy.yml` runs the script every day, commits the data when anything changed (for example after a game patch) and deploys the site. To refresh right after a patch, open **Actions → Update data and deploy → Run workflow**.
 
+## Discord login
+
+Logging in with Discord keeps your selected quests, done quests, done route steps, scanned quests and level in sync between devices. Without logging in, everything is still saved in the browser.
+
+It runs on a small Cloudflare Worker in `worker/` (the same idea as on damagecheck.it): Discord OAuth plus Workers KV storage. `.github/workflows/deploy-worker.yml` deploys it whenever `worker/` changes, and it creates the KV namespace the first time.
+
+One-time setup:
+
+1. **Discord:** in the [Developer Portal](https://discord.com/developers/applications), create an application (or reuse one). Under **OAuth2**, add the redirect `https://quester-auth.<your-subdomain>.workers.dev/callback`. Copy the **Client ID** and **Client Secret**.
+2. **Cloudflare:** create an API token with the template **Edit Cloudflare Workers** and note your **Account ID**.
+3. **GitHub:** under **Settings → Secrets and variables → Actions**, add `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`, then run **Actions → Deploy login worker**.
+
+The site expects the worker at `https://quester-auth.damagecheck.workers.dev` (`AUTH_URL` in `assets/account.js`). The sites that may log in are listed in `ALLOWED_ORIGINS` in `worker/wrangler.toml`; add your own domain there when you have one.
+
 ## Development
 
 ```sh
@@ -33,7 +47,9 @@ node scripts/build-data.mjs           # fetch fresh data (about 3 minutes)
 node scripts/fetch-images.mjs         # map pictures and monster sprites into img/
 node scripts/test-planner.mjs         # sanity checks for the route planner
 node scripts/test-ocr-match.mjs       # checks for the quest-name matcher of the game scan
-python3 -m http.server 8000           # then open http://localhost:8000
+python3 -m http.server 8765           # then open http://localhost:8765
+cd worker && npx wrangler dev --port 8787   # login worker; in the browser console:
+                                            # localStorage.setItem("quester.authUrl", "http://localhost:8787")
 ```
 
 ## Setup on GitHub
