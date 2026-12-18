@@ -146,7 +146,7 @@ export function initHere(ctx) {
       <div class="here-top">
         <div class="panel card here-map">
           <div class="mt-head"><b>${esc(m.n)}</b><span class="muted small">${esc(m.s || "")} · ${esc(regionName(m.r))}</span></div>
-          <div class="here-img"><img alt="" src="${minimap(id)}" onerror="${ctx.mapImgErr(id, "this.parentNode.remove()")}"></div>
+          <div class="here-img" ${ctx.mapAttrs(id)} data-notip title="Click to zoom in">${ctx.mapView(id, { fit: { w: 560, h: 300, minH: 220 }, min: 1, max: 4 })}</div>
           ${npcs.length ? `<div class="mt-row"><span class="k">NPCs here</span>${npcs.map(ctx.npcFace).join("")}</div>` : ""}
         </div>
         <div class="panel card here-route"><h3>🧭 How to get here</h3>${ctx.routeBox(id, { max: 16, links: true })}</div>

@@ -1,5 +1,6 @@
 import { createPlanner } from "./planner.js";
 import { initMapTip } from "./maptip.js";
+import { initMapView } from "./mapview.js";
 import { initHere } from "./here.js";
 import { initScan } from "./scan.js";
 
@@ -57,12 +58,15 @@ function npcImg(name, cls = "npcimg") {
 }
 const mapName = (id) => data.maps[id]?.n || "?";
 // A map name that shows directions on hover and opens "Where am I?" on click.
-const mapLink = (id, label) =>
-  data.maps[id] ? `<a class="mapref" data-map="${id}" href="#here/${id}">${esc(label ?? mapName(id))}</a>` : esc(label ?? "?");
+// hl: NPC names to light up on the map, from: the map you come from (its portal is lit up).
+const mapAttrs = (id, hl = [], from = null) =>
+  `data-map="${id}"${hl.filter(Boolean).length ? ` data-hl="${esc(hl.filter(Boolean).join("|"))}"` : ""}${from ? ` data-from="${from}"` : ""}`;
+const mapLink = (id, label, hl, from) =>
+  data.maps[id] ? `<a class="mapref" ${mapAttrs(id, hl, from)} href="#here/${id}">${esc(label ?? mapName(id))}</a>` : esc(label ?? "?");
 const npcMap = (name) => data.npcs[name]?.maps?.[0] || null;
 const npcWhere = (name) => {
   const m = npcMap(name);
-  return m ? mapLink(m) : "anywhere";
+  return m ? mapLink(m, undefined, [name]) : "anywhere";
 };
 const minimap = (id) => `img/maps/${id}.png`;
 // onerror for map pictures: try MeowDB, then run `gone` (JS) when that fails too.
@@ -341,13 +345,13 @@ function renderRoute() {
       const key = `${s.map}:${s.actions.map((a) => (a.q ? a.t + a.q : a.t === "hunt" ? "h" + a.list.map((h) => h.q).join(",") : a.t)).join("|")}`;
       const isDone = stepsDone.has(key);
       return `<li class="stop ${isDone ? "sdone" : ""}" data-key="${esc(key)}"><div>
-        <div class="smap"><b>${mapLink(s.map)}</b><span class="street">${esc(m?.s || "")} · ${esc(regionName(m?.r))}</span>
+        <div class="smap"><b>${mapLink(s.map, undefined, [...npcsHere], via.length ? via[via.length - 1] : s.path?.[0])}</b><span class="street">${esc(m?.s || "")} · ${esc(regionName(m?.r))}</span>
           ${s.travel ? `<span class="travel ${far ? "far" : ""}">${s.travel} map${s.travel > 1 ? "s" : ""} away</span>` : ""}</div>
         ${faces ? `<div class="faces">${faces}</div>` : ""}
         <div class="acts">${acts}</div>
         ${via.length ? `<div class="pathline">via ${viaShown.map((v) => (v ? mapLink(v) : "…")).join(" → ")}</div>` : ""}
       </div><div class="sright"><button class="btn small stepdone" data-stepdone title="${isDone ? "Open this step again" : "Collapse this step"}">${isDone ? "↺ Undo" : "✔ Done"}</button>
-        <img class="stopmap" loading="lazy" alt="" src="${minimap(s.map)}" onerror="${mapImgErr(s.map, "this.remove()")}"></div></li>`;
+        <span class="stopmap" ${mapAttrs(s.map, [...npcsHere], via.length ? via[via.length - 1] : s.path?.[0])} title="Click to zoom in">${ctxRef.mapView(s.map, { fit: { w: 170, h: 120 }, min: 0.5, max: 2, hl: [...npcsHere] })}</span></div></li>`;
     })
     .join("");
 }
@@ -409,10 +413,11 @@ async function boot() {
 
   const ctx = {
     data, P, state, selected, done, save, setSel, setDone, selectionChanged, esc, fmt, $,
-    npcImg, mobIcon, itemIcon, mapLink, mapName, minimap, mapImgErr, regionName, isEvent, isRepeat, questTags,
+    npcImg, mobIcon, itemIcon, mapLink, mapAttrs, mapName, minimap, mapImgErr, regionName, isEvent, isRepeat, questTags,
     showQuest: questDialog,
   };
   ctxRef = ctx;
+  initMapView(ctx);
   initMapTip(ctx);
   here = initHere(ctx);
   scan = initScan(ctx);
