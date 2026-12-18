@@ -380,3 +380,12 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
   .sechead b { font-size: 20px; }
 }
 .mvd-body:has(.mv.none)::before { content: "MeowDB has no picture of this map."; color: var(--dim); display: block; padding: 60px; }
+
+/* collapsible groups */
+.gtoggle { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 2px 4px; margin-left: -4px; cursor: pointer; font: inherit; color: inherit; border-radius: 8px; }
+.gtoggle:hover { background: var(--panel2); }
+.gtoggle:hover .gtitle { color: var(--text); }
+.chev { display: inline-block; width: 14px; color: var(--accent2); transition: transform .15s; }
+.qgroup.shut .chev { transform: rotate(-90deg); }
+.qgroup.shut { opacity: .85; }
+.qgroup.foldall { margin-top: 2px; justify-content: flex-end; }

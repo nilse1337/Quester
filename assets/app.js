@@ -215,6 +215,15 @@ function groupQuests(list) {
 }
 
 let lastGroups = new Map();
+// Collapsed groups are remembered per sort mode, e.g. "region:VictoriaIsland".
+const collapsed = new Set(state.collapsed || []);
+const collapseKey = (k) => `${state.sortBy || "region"}:${k}`;
+function setFold(keys, shut) {
+  for (const k of keys) shut ? collapsed.add(collapseKey(k)) : collapsed.delete(collapseKey(k));
+  state.collapsed = [...collapsed];
+  save();
+  renderQuests();
+}
 let doneOpen = false;
 function renderQuests() {
   const all = visibleQuests();
@@ -225,10 +234,13 @@ function renderQuests() {
   let html = "";
   for (const g of groups) {
     const n = g.quests.filter((q) => selected.has(q.id)).length;
-    html += `<div class="qgroup"><span class="gtitle">${g.title}</span> <span class="muted">${n}/${g.quests.length}</span>
+    const shut = collapsed.has(collapseKey(g.key));
+    html += `<div class="qgroup ${shut ? "shut" : ""}"><button class="gtoggle" data-fold="${esc(g.key)}" title="${shut ? "Expand" : "Collapse"}" aria-expanded="${!shut}"><span class="chev">▾</span><span class="gtitle">${g.title}</span> <span class="muted">${n}/${g.quests.length}</span></button>
       <button class="btn ghost small" data-grp="${esc(g.key)}" data-v="1">select all</button><button class="btn ghost small" data-grp="${esc(g.key)}" data-v="0">none</button></div>`;
-    html += g.quests.map(questCard).join("");
+    if (!shut) html += g.quests.map(questCard).join("");
   }
+  if (groups.length > 1)
+    html = `<div class="qgroup foldall"><button class="btn ghost small" data-foldall="1">▸ Collapse all</button><button class="btn ghost small" data-foldall="0">▾ Expand all</button></div>` + html;
   if (doneList.length)
     html += `<details class="donegrp" id="doneGrp" ${doneOpen ? "open" : ""}><summary>✔ Done <span class="muted">${doneList.length}</span> <span class="muted small">— quests you finished; click to show</span></summary>
       <div class="qlist">${doneList.map(questCard).join("")}</div></details>`;
@@ -508,6 +520,16 @@ async function boot() {
       e.preventDefault();
       setDone([dn.dataset.done || dn.dataset.undone], !!dn.dataset.done);
       return renderQuests();
+    }
+    const fold = e.target.closest("[data-fold]");
+    if (fold) {
+      e.preventDefault();
+      return setFold([fold.dataset.fold], !collapsed.has(collapseKey(fold.dataset.fold)));
+    }
+    const foldAll = e.target.closest("[data-foldall]");
+    if (foldAll) {
+      e.preventDefault();
+      return setFold([...lastGroups.keys()], foldAll.dataset.foldall === "1");
     }
     const grp = e.target.closest("[data-grp]");
     if (grp) {
