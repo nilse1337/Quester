@@ -31,11 +31,13 @@ const state = Object.assign(
     hereFit: true,
     hereRepeat: false,
     scanned: [],
+    done: [],
   },
   JSON.parse(localStorage.getItem(STORE) || "{}")
 );
 const selected = new Set(state.selected);
-const save = () => localStorage.setItem(STORE, JSON.stringify({ ...state, selected: [...selected] }));
+const done = new Set(state.done);
+const save = () => localStorage.setItem(STORE, JSON.stringify({ ...state, selected: [...selected], done: [...done] }));
 
 let data, P, regionName;
 
@@ -72,6 +74,21 @@ function setSel(ids, on) {
   routeDirty = true;
   updateCount();
 }
+// Done quests leave the selection and move to the collapsed "Done" list.
+function setDone(ids, on) {
+  for (const id of ids) {
+    if (on) {
+      done.add(id);
+      selected.delete(id);
+    } else done.delete(id);
+  }
+  save();
+  routeDirty = true;
+  updateCount();
+  ctxRef?.onDoneChanged?.();
+}
+let ctxRef = null;
+
 function updateCount() {
   const n = selected.size;
   $("#selCount").textContent = `${n} selected`;
@@ -89,7 +106,7 @@ function visibleQuests() {
   return data.quests.filter((q) => {
     if (!state.showEvents && isEvent(q)) return false;
     if (!state.showRepeat && isRepeat(q)) return false;
-    if (state.onlySelected && !selected.has(q.id)) return false;
+    if (state.onlySelected && !selected.has(q.id) && !done.has(q.id)) return false;
     if (state.regions.length && !state.regions.includes(q.region)) return false;
     if (q.lv < state.lvMin || q.lv > state.lvMax) return false;
     if (state.fitLevel && q.lv > state.level) return false;
@@ -115,6 +132,13 @@ function questTags(q) {
 }
 
 function questCard(q) {
+  if (done.has(q.id))
+    return `<div class="q isdone" data-id="${q.id}">
+    <span class="donemark">✔</span>
+    ${npcImg(q.npc)}
+    <span class="qmid"><div class="qname">${esc(q.name)}</div><div class="qnpc">${esc(q.npc || "No NPC")} · Lv ${q.lv}</div></span>
+    <span class="qside"><button class="btn ghost small" data-undone="${q.id}" title="Not done after all">Undo</button><button class="info" data-info="${q.id}" title="Details">ⓘ</button></span>
+  </div>`;
   const on = selected.has(q.id);
   const over = q.lv > state.level;
   return `<label class="q ${on ? "on" : ""}" data-id="${q.id}">
@@ -123,7 +147,7 @@ function questCard(q) {
     <span class="qmid"><div class="qname">${esc(q.name)}</div>
       <div class="qnpc">${esc(q.npc || "No NPC")} · ${npcWhere(q.npc)}</div>
       <div class="qneed" title="${esc(needSummary(q))}">${esc(needSummary(q))}</div></span>
-    <span class="qside"><span class="lv ${over ? "over" : ""}" title="${over ? "Above your level" : ""}">Lv ${q.lv}</span>${questTags(q)}<button class="info" data-info="${q.id}" title="Details">ⓘ</button></span>
+    <span class="qside"><span class="lv ${over ? "over" : ""}" title="${over ? "Above your level" : ""}">Lv ${q.lv}</span>${questTags(q)}<span class="qbtns"><button class="donebtn" data-done="${q.id}" title="Mark as done">✔</button><button class="info" data-info="${q.id}" title="Details">ⓘ</button></span></span>
   </label>`;
 }
 
@@ -162,8 +186,11 @@ function groupQuests(list) {
 }
 
 let lastGroups = new Map();
+let doneOpen = false;
 function renderQuests() {
-  const list = visibleQuests();
+  const all = visibleQuests();
+  const list = all.filter((q) => !done.has(q.id));
+  const doneList = all.filter((q) => done.has(q.id)).sort((a, b) => a.lv - b.lv || a.name.localeCompare(b.name));
   const groups = groupQuests(list);
   lastGroups = new Map(groups.map((g) => [g.key, g.quests.map((q) => q.id)]));
   let html = "";
@@ -173,8 +200,12 @@ function renderQuests() {
       <button class="btn ghost small" data-grp="${esc(g.key)}" data-v="1">select all</button><button class="btn ghost small" data-grp="${esc(g.key)}" data-v="0">none</button></div>`;
     html += g.quests.map(questCard).join("");
   }
+  if (doneList.length)
+    html += `<details class="donegrp" id="doneGrp" ${doneOpen ? "open" : ""}><summary>✔ Done <span class="muted">${doneList.length}</span> <span class="muted small">— quests you finished; click to show</span></summary>
+      <div class="qlist">${doneList.map(questCard).join("")}</div></details>`;
   $("#qlist").innerHTML = html || `<div class="empty">No quests match these filters.</div>`;
-  $("#listInfo").textContent = `${list.length} of ${data.quests.length} quests shown`;
+  $("#doneGrp")?.addEventListener("toggle", (e) => (doneOpen = e.target.open));
+  $("#listInfo").textContent = `${list.length} of ${data.quests.length} quests shown${done.size ? ` · ${done.size} done` : ""}`;
   updateCount();
 }
 
@@ -203,7 +234,8 @@ function questDialog(id) {
     <b>Needs</b>${needs}
     ${pre.length ? `<b>Requires first</b><ul>${pre.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
     ${rewards.length ? `<b>Rewards</b><p>${esc(rewards.join(" · "))}</p>` : ""}
-    <label class="chip ${selected.has(id) ? "on" : ""}" data-toggle="${id}">${selected.has(id) ? "Selected" : "Select this quest"}</label>`;
+    <div class="row">${done.has(id) ? "" : `<label class="chip ${selected.has(id) ? "on" : ""}" data-toggle="${id}">${selected.has(id) ? "Selected" : "Select this quest"}</label>`}
+    <label class="chip ${done.has(id) ? "on" : ""}" data-donetoggle="${id}">${done.has(id) ? "✔ Done" : "Mark as done"}</label></div>`;
   if (!dlg.open) dlg.showModal();
 }
 
@@ -252,7 +284,7 @@ function renderRoute() {
             const q = P.qById.get(a.q);
             const who = a.t === "accept" ? q.npc : q.end;
             if (who) npcsHere.add(who);
-            return `<div class="act ${a.t}"><span class="ico">${a.t === "accept" ? "❗" : "✅"}</span><span class="verb">${a.t === "accept" ? "Accept" : "Turn in"}</span>${qa(a.q)} <span class="muted">${a.t === "accept" ? "from" : "to"} ${esc(who || "—")}</span></div>`;
+            return `<div class="act ${a.t}"><span class="ico">${a.t === "accept" ? "❗" : "✅"}</span><span class="verb">${a.t === "accept" ? "Accept" : "Turn in"}</span>${qa(a.q)} <span class="muted">${a.t === "accept" ? "from" : "to"} ${esc(who || "—")}</span>${a.t === "turnin" ? `<button class="btn small ghost" data-done="${a.q}" title="Mark as done: it leaves the route">✔ Done</button>` : ""}</div>`;
           }
           // Merge hunts: kills of the same monster count once; items add up.
           const kills = new Map(), items = new Map();
@@ -332,13 +364,15 @@ async function boot() {
   $("#dataInfo").textContent = `${data.quests.length} quests · data updated ${new Date(data.updated).toLocaleString()}`;
 
   // Drop stale ids from older data.
-  for (const id of [...selected]) if (!P.qById.has(id)) selected.delete(id);
+  for (const id of [...selected]) if (!P.qById.has(id) || done.has(id)) selected.delete(id);
+  for (const id of [...done]) if (!P.qById.has(id)) done.delete(id);
 
   const ctx = {
-    data, P, state, selected, save, setSel, selectionChanged, esc, fmt, $,
+    data, P, state, selected, done, save, setSel, setDone, selectionChanged, esc, fmt, $,
     npcImg, mobIcon, itemIcon, mapLink, mapName, minimap, mapImgErr, regionName, isEvent, isRepeat, questTags,
     showQuest: questDialog,
   };
+  ctxRef = ctx;
   initMapTip(ctx);
   here = initHere(ctx);
   scan = initScan(ctx);
@@ -424,6 +458,12 @@ async function boot() {
       e.preventDefault();
       return questDialog(info.dataset.info);
     }
+    const dn = e.target.closest("[data-done], [data-undone]");
+    if (dn) {
+      e.preventDefault();
+      setDone([dn.dataset.done || dn.dataset.undone], !!dn.dataset.done);
+      return renderQuests();
+    }
     const grp = e.target.closest("[data-grp]");
     if (grp) {
       setSel(lastGroups.get(grp.dataset.grp) || [], grp.dataset.v === "1");
@@ -441,10 +481,22 @@ async function boot() {
       questDialog(info.dataset.info);
     }
     if (e.target.closest("#questDlg .mapref")) $("#questDlg").close();
+    const dn = e.target.closest("#page-route [data-done]");
+    if (dn) {
+      setDone([dn.dataset.done], true);
+      renderQuests();
+      renderRoute();
+    }
   });
   $("#questDlg").addEventListener("click", (e) => {
     const dlg = $("#questDlg");
     if (e.target === dlg || e.target.closest("[data-close]")) dlg.close();
+    const dt = e.target.closest("[data-donetoggle]");
+    if (dt) {
+      setDone([dt.dataset.donetoggle], !done.has(dt.dataset.donetoggle));
+      dlg.close();
+      selectionChanged();
+    }
     const tog = e.target.closest("[data-toggle]");
     if (tog) {
       const id = tog.dataset.toggle;
