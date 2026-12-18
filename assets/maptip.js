@@ -66,36 +66,47 @@ export function initMapTip(ctx) {
 
   const mobsOn = (id) => (data.maps[id]?.m || []).map(([mob]) => String(mob)).filter((m, i, a) => a.indexOf(m) === i);
 
-  function card(id) {
+  function card(id, hl, from) {
     const m = data.maps[id];
     const npcs = npcsByMap.get(id) || [];
     const mobs = mobsOn(id);
     return `<div class="mt-head"><b>${esc(m.n)}</b><span class="muted small">${esc(m.s || "")} · ${esc(regionName(m.r))}</span></div>
+      <div class="mt-map" title="Click to zoom in" data-zoomin>${ctx.mapView(id, { fit: { w: 560, h: 230, minH: 190 }, min: 1, max: 4, hl, from })}</div>
       <div class="mt-body">
-        <div class="mt-img"><img alt="" src="${minimap(id)}" onerror="${ctx.mapImgErr(id, "this.parentNode.classList.add('none');this.remove()")}"></div>
         <div class="mt-route">${routeBox(id)}</div>
+        <div>
+          ${npcs.length ? `<div class="mt-row"><span class="k">NPCs</span>${npcs.slice(0, 8).map(npcFace).join("")}</div>` : ""}
+          ${mobs.length ? `<div class="mt-row"><span class="k">Monsters</span>${mobs.map((x) => `<span class="pill">${mobIcon(x)}${esc(data.mobs[x]?.name || x)} <small>Lv ${data.mobs[x]?.level ?? "?"}</small></span>`).join("")}</div>` : ""}
+        </div>
       </div>
-      ${npcs.length ? `<div class="mt-row"><span class="k">NPCs here</span>${npcs.slice(0, 8).map(npcFace).join("")}</div>` : ""}
-      ${mobs.length ? `<div class="mt-row"><span class="k">Monsters</span>${mobs.map((x) => `<span class="pill">${mobIcon(x)}${esc(data.mobs[x]?.name || x)} <small>Lv ${data.mobs[x]?.level ?? "?"}</small></span>`).join("")}</div>` : ""}
-      <div class="mt-foot muted small">Click for quests on this map</div>`;
+      <div class="mt-foot muted small">Scroll the map to look around · click it to zoom in</div>`;
   }
 
   // ---- hover handling ----
+  // The card stays open while the mouse is on the link or on the card itself, so the
+  // map can be scrolled and its portals clicked.
   const tip = $("#maptip");
   const canPop = typeof tip.showPopover === "function";
   if (canPop) tip.setAttribute("popover", "manual");
-  let cur = null, timer = null, mx = 0, my = 0;
+  let cur = null, anchor = null, openT = null, closeT = null;
 
   function place() {
-    const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
-    let x = mx + pad, y = my + pad;
-    if (x + w > innerWidth - 8) x = Math.max(8, mx - w - pad);
-    if (y + h > innerHeight - 8) y = Math.max(8, innerHeight - h - 8);
+    if (!anchor) return;
+    const r = anchor.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = Math.min(Math.max(8, r.left), innerWidth - w - 8);
+    let y = r.bottom + 6;
+    if (y + h > innerHeight - 8) y = r.top - h - 6;
+    if (y < 8) y = Math.max(8, innerHeight - h - 8);
     tip.style.left = `${x}px`;
     tip.style.top = `${y}px`;
   }
-  function open(id) {
-    tip.innerHTML = card(id);
+  function open(a) {
+    const id = a.dataset.map;
+    anchor = a;
+    tip.innerHTML = card(id, (a.dataset.hl || "").split("|").filter(Boolean), a.dataset.from || null);
+    tip.dataset.tmap = id;
+    tip.dataset.thl = a.dataset.hl || "";
+    tip.dataset.tfrom = a.dataset.from || "";
     tip.hidden = false;
     if (canPop) {
       // re-open so it sits above an open dialog
@@ -103,31 +114,57 @@ export function initMapTip(ctx) {
       tip.showPopover();
     }
     place();
-    tip.querySelectorAll("img").forEach((img) => img.addEventListener("load", place, { once: true }));
   }
+  tip.addEventListener("mvready", () => {
+    place();
+    const t = tip.querySelector(".mk.npc.hl") || tip.querySelector(".mk.portal.hl");
+    const box = tip.querySelector(".mt-map");
+    if (t && box) {
+      const b = box.getBoundingClientRect(), r = t.getBoundingClientRect();
+      box.scrollLeft += r.left - b.left - b.width / 2;
+      box.scrollTop += r.top - b.top - b.height / 2;
+    }
+  });
   function close() {
-    clearTimeout(timer);
-    cur = null;
+    clearTimeout(openT);
+    clearTimeout(closeT);
+    cur = anchor = null;
     tip.hidden = true;
     if (canPop && tip.matches(":popover-open")) tip.hidePopover();
   }
   document.addEventListener("mouseover", (e) => {
+    if (tip.contains(e.target)) return clearTimeout(closeT); // on the card: keep it
     const a = e.target.closest?.("[data-map]");
+    if (a && (a.closest("#mapDlg") || a.hasAttribute("data-notip"))) return;
     const id = a?.dataset.map;
-    if (id === cur) return;
-    clearTimeout(timer);
-    if (!id || !data.maps[id]) return close();
-    cur = id;
-    timer = setTimeout(() => open(id), 180);
+    if (id && id === cur && a === anchor) return clearTimeout(closeT);
+    clearTimeout(openT);
+    if (!id || !data.maps[id]) {
+      if (cur) {
+        clearTimeout(closeT);
+        closeT = setTimeout(close, 300);
+      }
+      return;
+    }
+    clearTimeout(closeT);
+    openT = setTimeout(() => {
+      cur = id;
+      open(a);
+    }, cur ? 120 : 220);
   });
-  document.addEventListener("mousemove", (e) => {
-    mx = e.clientX;
-    my = e.clientY;
-    if (!tip.hidden && cur) place();
+  window.addEventListener("scroll", () => !tip.hidden && close(), { passive: true });
+  window.addEventListener("hashchange", close);
+  // clicking the card's map opens the zoomed viewer for the same map
+  tip.addEventListener("click", (e) => {
+    if (e.target.closest("[data-portal]")) return close(); // viewer opens via the global handler
+    if (e.target.closest("[data-zoomin]")) {
+      const { tmap: map, thl: hl, tfrom: from } = tip.dataset;
+      close();
+      ctx.openViewer(map, { hl: hl.split("|").filter(Boolean), from: from || null });
+    }
   });
-  document.addEventListener("scroll", close, { passive: true });
   document.addEventListener("click", (e) => {
-    if (e.target.closest?.("[data-map]")) close();
+    if (!tip.contains(e.target) && e.target.closest?.("[data-map]")) close();
   });
 
   Object.assign(ctx, { townRoute, routeBox, npcsByMap, mobsOn, npcFace });

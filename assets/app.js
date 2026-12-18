@@ -1,5 +1,6 @@
 import { createPlanner } from "./planner.js";
 import { initMapTip } from "./maptip.js";
+import { initMapView } from "./mapview.js";
 import { initHere } from "./here.js";
 import { initScan } from "./scan.js";
 
@@ -27,6 +28,7 @@ const state = Object.assign(
     levelMode: "progressive",
     start: "",
     hideHowto: false,
+    stepsDone: [],
     hereMap: "",
     hereFit: true,
     hereRepeat: false,
@@ -37,7 +39,8 @@ const state = Object.assign(
 );
 const selected = new Set(state.selected);
 const done = new Set(state.done);
-const save = () => localStorage.setItem(STORE, JSON.stringify({ ...state, selected: [...selected], done: [...done] }));
+const stepsDone = new Set(state.stepsDone);
+const save = () => localStorage.setItem(STORE, JSON.stringify({ ...state, selected: [...selected], done: [...done], stepsDone: [...stepsDone] }));
 
 let data, P, regionName;
 
@@ -55,12 +58,15 @@ function npcImg(name, cls = "npcimg") {
 }
 const mapName = (id) => data.maps[id]?.n || "?";
 // A map name that shows directions on hover and opens "Where am I?" on click.
-const mapLink = (id, label) =>
-  data.maps[id] ? `<a class="mapref" data-map="${id}" href="#here/${id}">${esc(label ?? mapName(id))}</a>` : esc(label ?? "?");
+// hl: NPC names to light up on the map, from: the map you come from (its portal is lit up).
+const mapAttrs = (id, hl = [], from = null) =>
+  `data-map="${id}"${hl.filter(Boolean).length ? ` data-hl="${esc(hl.filter(Boolean).join("|"))}"` : ""}${from ? ` data-from="${from}"` : ""}`;
+const mapLink = (id, label, hl, from) =>
+  data.maps[id] ? `<a class="mapref" ${mapAttrs(id, hl, from)} href="#here/${id}">${esc(label ?? mapName(id))}</a>` : esc(label ?? "?");
 const npcMap = (name) => data.npcs[name]?.maps?.[0] || null;
 const npcWhere = (name) => {
   const m = npcMap(name);
-  return m ? mapLink(m) : "anywhere";
+  return m ? mapLink(m, undefined, [name]) : "anywhere";
 };
 const minimap = (id) => `img/maps/${id}.png`;
 // onerror for map pictures: try MeowDB, then run `gone` (JS) when that fails too.
@@ -89,12 +95,35 @@ function setDone(ids, on) {
 }
 let ctxRef = null;
 
+// Everything the selected quests give back.
+function rewardTotals(ids) {
+  const t = { exp: 0, meso: 0, fame: 0, items: new Map() };
+  for (const id of ids) {
+    const q = P.qById.get(id);
+    if (!q) continue;
+    t.exp += q.exp || 0;
+    t.meso += q.meso || 0;
+    t.fame += q.fame || 0;
+    for (const [i, c] of q.get) if (c > 0) t.items.set(i, (t.items.get(i) || 0) + c);
+  }
+  return t;
+}
+function rewardLine(t) {
+  const n = [...t.items.values()].reduce((a, b) => a + b, 0);
+  return [
+    `<span class="rw" title="EXP">⭐ <b>${fmt(t.exp)}</b> EXP</span>`,
+    `<span class="rw" title="Mesos">💰 <b>${fmt(t.meso)}</b> mesos</span>`,
+    t.fame ? `<span class="rw" title="Fame">👍 <b>${fmt(t.fame)}</b> fame</span>` : "",
+    n ? `<span class="rw" title="${esc([...t.items].map(([i, c]) => `${c}× ${data.items[i] || i}`).join("\n"))}">🎁 <b>${fmt(n)}</b> item${n === 1 ? "" : "s"}</span>` : "",
+  ].join("");
+}
+
 function updateCount() {
   const n = selected.size;
   $("#selCount").textContent = `${n} selected`;
   $("#planCount").textContent = n ? `(${n})` : "";
   $("#nextbar").classList.toggle("on", n > 0);
-  $("#nextInfo").innerHTML = `<b>${n}</b> quest${n === 1 ? "" : "s"} selected`;
+  $("#nextInfo").innerHTML = `<span><b>${n}</b> quest${n === 1 ? "" : "s"} selected</span>${n ? `<span class="rwline">${rewardLine(rewardTotals([...selected]))}</span>` : ""}`;
 }
 
 // ---- quests page -------------------------------------------------------------
@@ -258,6 +287,7 @@ function renderRoute() {
   const ids = [...selected];
   if (!ids.length) {
     $("#routeSummary").innerHTML = "";
+    $("#routeRewards").innerHTML = "";
     $("#routeSkipped").innerHTML = "";
     $("#route").innerHTML = `<div class="empty panel">Select quests on the <a href="#quests">Pick quests</a> page first.</div>`;
     return;
@@ -273,6 +303,16 @@ function renderRoute() {
   ]
     .map(([k, v, s, c]) => `<div class="tile" style="--tc:${c}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`)
     .join("");
+  const skippedIds = new Set(r.skipped.map((x) => x.id));
+  const rw = rewardTotals(ids.filter((id) => !skippedIds.has(id)));
+  $("#routeRewards").innerHTML = `<div class="panel rewards"><h3>🏆 Rewards for this route</h3><div class="rwline big">${rewardLine(rw)}</div>${
+    rw.items.size
+      ? `<div class="rwitems">${[...rw.items]
+          .sort((a, b) => (data.items[a[0]] || "").localeCompare(data.items[b[0]] || ""))
+          .map(([i, c]) => `<span class="pill">${itemIcon(i)}${fmt(c)}× ${esc(data.items[i] || i)}</span>`)
+          .join("")}</div>`
+      : ""
+  }</div>`;
   $("#routeSkipped").innerHTML = r.skipped.length
     ? `<div class="panel warnbox">Not in the route: ${r.skipped
         .map((s) => `<a class="qref" data-info="${s.id}">${esc(P.qById.get(s.id).name)}</a> <span class="muted">(${esc(s.why)})</span>`)
@@ -296,7 +336,7 @@ function renderRoute() {
             const q = P.qById.get(a.q);
             const who = a.t === "accept" ? q.npc : q.end;
             if (who) npcsHere.add(who);
-            return `<div class="act ${a.t}"><span class="ico">${a.t === "accept" ? "❗" : "✅"}</span><span class="verb">${a.t === "accept" ? "Accept" : "Turn in"}</span>${qa(a.q)} <span class="muted">${a.t === "accept" ? "from" : "to"} ${esc(who || "—")}</span>${a.t === "turnin" ? `<button class="btn small ghost" data-done="${a.q}" title="Mark as done: it leaves the route">✔ Done</button>` : ""}</div>`;
+            return `<div class="act ${a.t}"><span class="ico">${a.t === "accept" ? "❗" : "✅"}</span><span class="verb">${a.t === "accept" ? "Accept" : "Turn in"}</span>${qa(a.q)} <span class="muted">${a.t === "accept" ? "from" : "to"} ${esc(who || "—")}</span>${a.t === "turnin" ? `<button class="btn small ghost" data-done="${a.q}" title="Mark this quest as done: it leaves the route">✔ Quest done</button>` : ""}</div>`;
           }
           // Merge hunts: kills of the same monster count once; items add up.
           const kills = new Map(), items = new Map();
@@ -313,13 +353,17 @@ function renderRoute() {
         })
         .join("");
       const faces = [...npcsHere].map((n) => `<span class="face" title="${esc(n)}">${npcImg(n, "npcmini")}<small>${esc(n)}</small></span>`).join("");
-      return `<li class="stop"><div>
-        <div class="smap"><b>${mapLink(s.map)}</b><span class="street">${esc(m?.s || "")} · ${esc(regionName(m?.r))}</span>
+      // A stop is identified by its map and what you do there, so "done" survives re-planning.
+      const key = `${s.map}:${s.actions.map((a) => (a.q ? a.t + a.q : a.t === "hunt" ? "h" + a.list.map((h) => h.q).join(",") : a.t)).join("|")}`;
+      const isDone = stepsDone.has(key);
+      return `<li class="stop ${isDone ? "sdone" : ""}" data-key="${esc(key)}"><div>
+        <div class="smap"><b>${mapLink(s.map, undefined, [...npcsHere], via.length ? via[via.length - 1] : s.path?.[0])}</b><span class="street">${esc(m?.s || "")} · ${esc(regionName(m?.r))}</span>
           ${s.travel ? `<span class="travel ${far ? "far" : ""}">${s.travel} map${s.travel > 1 ? "s" : ""} away</span>` : ""}</div>
         ${faces ? `<div class="faces">${faces}</div>` : ""}
         <div class="acts">${acts}</div>
         ${via.length ? `<div class="pathline">via ${viaShown.map((v) => (v ? mapLink(v) : "…")).join(" → ")}</div>` : ""}
-      </div><img class="stopmap" loading="lazy" alt="" src="${minimap(s.map)}" onerror="${mapImgErr(s.map, "this.remove()")}"></li>`;
+      </div><div class="sright"><button class="btn small stepdone" data-stepdone title="${isDone ? "Open this step again" : "Collapse this step"}">${isDone ? "↺ Undo" : "✔ Done"}</button>
+        <span class="stopmap" ${mapAttrs(s.map, [...npcsHere], via.length ? via[via.length - 1] : s.path?.[0])} title="Click to zoom in">${ctxRef.mapView(s.map, { fit: { w: 170, h: 120 }, min: 0.5, max: 2, hl: [...npcsHere] })}</span></div></li>`;
     })
     .join("");
 }
@@ -381,10 +425,11 @@ async function boot() {
 
   const ctx = {
     data, P, state, selected, done, save, setSel, setDone, selectionChanged, esc, fmt, $,
-    npcImg, mobIcon, itemIcon, mapLink, mapName, minimap, mapImgErr, regionName, isEvent, isRepeat, questTags,
+    npcImg, mobIcon, itemIcon, mapLink, mapAttrs, mapName, minimap, mapImgErr, regionName, isEvent, isRepeat, questTags,
     showQuest: questDialog,
   };
   ctxRef = ctx;
+  initMapView(ctx);
   initMapTip(ctx);
   here = initHere(ctx);
   scan = initScan(ctx);
@@ -497,6 +542,19 @@ async function boot() {
     card.classList.toggle("on", e.target.checked);
   });
   document.addEventListener("click", (e) => {
+    const sd = e.target.closest("#route [data-stepdone]");
+    if (sd) {
+      const li = sd.closest(".stop");
+      const key = li.dataset.key;
+      const on = !stepsDone.has(key);
+      on ? stepsDone.add(key) : stepsDone.delete(key);
+      if (stepsDone.size > 2000) stepsDone.delete(stepsDone.values().next().value);
+      save();
+      li.classList.toggle("sdone", on);
+      sd.textContent = on ? "↺ Undo" : "✔ Done";
+      sd.title = on ? "Open this step again" : "Collapse this step";
+      return;
+    }
     const info = e.target.closest("#page-route [data-info], #page-here [data-info], #scanPanel [data-info]");
     if (info) {
       e.preventDefault();

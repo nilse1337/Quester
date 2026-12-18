@@ -162,6 +162,15 @@ async function main() {
       a: [...new Set((m.connectedMaps || []).map((c) => c.mapId))],
       m: [],
     };
+    // Minimap placement (world size and centre) so NPCs and portals can be drawn on the picture.
+    if (m.minimapWidth && m.minimapHeight)
+      maps[m.id].mm = [m.minimapWidth, m.minimapHeight, m.miniMapCenterX || 0, m.miniMapCenterY || 0];
+    // Every NPC standing on the map, with its position: [name, x, y]
+    if (m.npcs?.length) maps[m.id].np = m.npcs.map((n) => [String(n.name).trim(), n.x, n.y]);
+    // Portals to other maps: [x, y, toMapId]
+    const seenP = new Set();
+    const ps = (m.portals || []).filter((p) => p.toMapId && p.toMapId !== m.id && !seenP.has(p.toMapId) && seenP.add(p.toMapId));
+    if (ps.length) maps[m.id].p = ps.map((p) => [p.x, p.y, p.toMapId]);
   }
   for (const sm of spawnData.maps || []) {
     if (!maps[sm.id]) maps[sm.id] = { n: sm.name, s: sm.street, r: sm.region, t: 0, a: [], m: [] };
