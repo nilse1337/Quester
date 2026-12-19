@@ -215,12 +215,15 @@ function groupQuests(list) {
 }
 
 let lastGroups = new Map();
-// Collapsed groups are remembered per sort mode, e.g. "region:VictoriaIsland".
-const collapsed = new Set(state.collapsed || []);
+// Groups start collapsed; opened groups are remembered per sort mode, e.g. "region:VictoriaIsland".
+const expanded = new Set(state.expanded || []);
 const collapseKey = (k) => `${state.sortBy || "region"}:${k}`;
+// While searching, every group with a match is shown open.
+const isShut = (k) => !state.search?.trim() && !expanded.has(collapseKey(k));
 function setFold(keys, shut) {
-  for (const k of keys) shut ? collapsed.add(collapseKey(k)) : collapsed.delete(collapseKey(k));
-  state.collapsed = [...collapsed];
+  for (const k of keys) shut ? expanded.delete(collapseKey(k)) : expanded.add(collapseKey(k));
+  state.expanded = [...expanded];
+  delete state.collapsed;
   save();
   renderQuests();
 }
@@ -234,8 +237,8 @@ function renderQuests() {
   let html = "";
   for (const g of groups) {
     const n = g.quests.filter((q) => selected.has(q.id)).length;
-    const shut = collapsed.has(collapseKey(g.key));
-    html += `<div class="qgroup ${shut ? "shut" : ""}"><button class="gtoggle" data-fold="${esc(g.key)}" title="${shut ? "Expand" : "Collapse"}" aria-expanded="${!shut}"><span class="chev">▾</span><span class="gtitle">${g.title}</span> <span class="muted">${n}/${g.quests.length}</span></button>
+    const shut = isShut(g.key);
+    html += `<div class="qgroup ${shut ? "shut" : ""}"><button class="gtoggle" data-fold="${esc(g.key)}" title="${shut ? "Expand" : "Collapse"}" aria-expanded="${!shut}"><span class="chev">▾</span><span class="gtitle">${g.title}</span> <span class="gcount">${n}/${g.quests.length}</span></button>
       <button class="btn ghost small" data-grp="${esc(g.key)}" data-v="1">select all</button><button class="btn ghost small" data-grp="${esc(g.key)}" data-v="0">none</button></div>`;
     if (!shut) html += g.quests.map(questCard).join("");
   }
@@ -524,7 +527,7 @@ async function boot() {
     const fold = e.target.closest("[data-fold]");
     if (fold) {
       e.preventDefault();
-      return setFold([fold.dataset.fold], !collapsed.has(collapseKey(fold.dataset.fold)));
+      return setFold([fold.dataset.fold], !isShut(fold.dataset.fold));
     }
     const foldAll = e.target.closest("[data-foldall]");
     if (foldAll) {

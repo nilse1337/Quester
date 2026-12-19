@@ -387,5 +387,18 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .gtoggle:hover .gtitle { color: var(--text); }
 .chev { display: inline-block; width: 14px; color: var(--accent2); transition: transform .15s; }
 .qgroup.shut .chev { transform: rotate(-90deg); }
-.qgroup.shut { opacity: .85; }
 .qgroup.foldall { margin-top: 2px; justify-content: flex-end; }
+
+/* group headers: a full-width row with a light line under it */
+.qgroup:not(.foldall) {
+  margin: 4px 0 0; padding: 10px 6px 9px; border-bottom: 1px solid #3a4560;
+  font-size: 16px;
+}
+.qgroup:not(.foldall):not(.shut) { margin-bottom: 4px; border-bottom-color: color-mix(in srgb, var(--accent) 45%, #3a4560); }
+.qgroup .gtoggle { flex: 1; min-width: 0; padding: 4px 6px; }
+.qgroup .gtitle { color: #c9d1e2; font-size: 16px; }
+.qgroup .gtoggle:hover .gtitle { color: var(--accent2); }
+.gcount { font-family: Nunito, system-ui, sans-serif; font-size: 12px; font-weight: 700; color: #a3adc2; background: var(--panel2); border: 1px solid var(--line2); border-radius: 999px; padding: 1px 8px; }
+.qgroup .chev { font-size: 13px; }
+.qgroup .btn.ghost { color: #a3adc2; }
+.qgroup.foldall { margin-bottom: 2px; }
