@@ -8,8 +8,12 @@
 //   POST   /logout               end this session
 //   DELETE /account              delete everything stored for this user
 //
-// Bindings (wrangler.toml / GitHub Action): KV namespace DATA; vars ALLOWED_ORIGINS;
-// secrets DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET.
+// For the damagecheck.it admin panel (Bearer = a damagecheck admin login, checked at DC_AUTH_URL/me):
+//   GET    /admin/users          {ok, users:[{id,name,avatar,updated,done,selected,level,created}]}
+//   GET    /admin/user?id=<id>   {ok, user, data, updated}
+//
+// Bindings (wrangler.toml / GitHub Action): KV namespace DATA; vars ALLOWED_ORIGINS, ADMIN_ORIGINS,
+// DC_AUTH_URL; secrets DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET.
 
 const SESSION_DAYS = 90;
 const MAX_BYTES = 300_000;
@@ -18,12 +22,14 @@ const rand = () => {
   const b = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 };
-const allowed = (env) => (env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
+const list = (v) => (v || "").split(",").map((s) => s.trim()).filter(Boolean);
+const allowed = (env) => list(env.ALLOWED_ORIGINS);
 
 function cors(req, env) {
   const o = req.headers.get("Origin");
   const h = { "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Allow-Methods": "GET, PUT, POST, DELETE, OPTIONS", Vary: "Origin" };
-  if (o && allowed(env).includes(o)) h["Access-Control-Allow-Origin"] = o;
+  const admin = new URL(req.url).pathname.startsWith("/admin/");
+  if (o && (admin ? list(env.ADMIN_ORIGINS) : allowed(env)).includes(o)) h["Access-Control-Allow-Origin"] = o;
   return h;
 }
 const json = (req, env, body, status = 200) =>
@@ -46,11 +52,56 @@ async function session(req, env) {
   return s ? { ...s, token: m[1] } : null;
 }
 
+// One small record per account, so the admin panel can list everyone without reading all data.
+async function indexUser(env, user, data, updated = Date.now()) {
+  const key = `user:${user.id}`;
+  const old = (await env.DATA.getWithMetadata(key, "text")).metadata || {};
+  const meta = { name: String(user.name || "").slice(0, 80), avatar: user.avatar || null, created: old.created || Date.now(), updated: old.updated || 0, done: old.done || 0, selected: old.selected || 0, level: old.level ?? null };
+  if (data) Object.assign(meta, { updated, done: (data.done || []).length, selected: (data.selected || []).length, level: Number(data.level) || null });
+  await env.DATA.put(key, "1", { metadata: meta });
+}
+
+// The damagecheck.it admin panel sends its own login; damagecheck-auth says whether it is an admin.
+async function isAdmin(req, env) {
+  const a = req.headers.get("Authorization") || "";
+  if (!/^Bearer [\w-]{20,}$/.test(a)) return false;
+  try {
+    const r = await fetch(`${env.DC_AUTH_URL || "https://damagecheck-auth.damagecheck.workers.dev"}/me`, { headers: { Authorization: a } });
+    const j = await r.json();
+    return !!(r.ok && j.ok && j.admin);
+  } catch {
+    return false;
+  }
+}
+
+async function admin(req, env, path, url) {
+  if (!(await isAdmin(req, env))) return json(req, env, { ok: false, error: "no admin access" }, 403);
+  if (path === "/admin/users" && req.method === "GET") {
+    const users = [];
+    let cursor;
+    do {
+      const r = await env.DATA.list({ prefix: "user:", cursor });
+      for (const k of r.keys) users.push({ id: k.name.slice(5), ...(k.metadata || {}) });
+      cursor = r.list_complete ? null : r.cursor;
+    } while (cursor);
+    return json(req, env, { ok: true, users });
+  }
+  if (path === "/admin/user" && req.method === "GET") {
+    const id = url.searchParams.get("id") || "";
+    if (!/^\d{5,25}$/.test(id)) return json(req, env, { ok: false, error: "bad id" }, 400);
+    const u = await env.DATA.getWithMetadata(`user:${id}`, "text");
+    const d = await env.DATA.getWithMetadata(`data:${id}`, "json");
+    return json(req, env, { ok: true, user: u.metadata ? { id, ...u.metadata } : null, data: d.value || null, updated: d.metadata?.updated || 0 });
+  }
+  return json(req, env, { ok: false, error: "not found" }, 404);
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req, env) });
+    if (path.startsWith("/admin/")) return admin(req, env, path, url);
 
     if (path === "/login" && req.method === "GET") {
       const back = safeReturn(env, url.searchParams.get("return") || "");
@@ -96,6 +147,7 @@ export default {
       };
       const token = rand();
       await env.DATA.put(`sess:${token}`, JSON.stringify(user), { expirationTtl: SESSION_DAYS * 86400 });
+      await indexUser(env, user, null);
       return Response.redirect(`${back}#qauth=${token}`, 302);
     }
 
@@ -105,6 +157,8 @@ export default {
 
     if (path === "/me" && req.method === "GET") {
       const meta = await env.DATA.getWithMetadata(`data:${s.id}`, "text");
+      // Accounts from before the admin list existed get their record here.
+      if (!(await env.DATA.get(`user:${s.id}`))) await indexUser(env, user, meta.value ? JSON.parse(meta.value) : null, meta.metadata?.updated || 0);
       return json(req, env, { ok: true, user, updated: meta.metadata?.updated || 0 });
     }
     if (path === "/data" && req.method === "GET") {
@@ -123,6 +177,7 @@ export default {
       if (!body || typeof body.data !== "object") return json(req, env, { ok: false, error: "no data" }, 400);
       const updated = Date.now();
       await env.DATA.put(`data:${s.id}`, JSON.stringify(body.data), { metadata: { updated } });
+      await indexUser(env, user, body.data, updated);
       return json(req, env, { ok: true, updated });
     }
     if (path === "/logout" && req.method === "POST") {
@@ -131,6 +186,7 @@ export default {
     }
     if (path === "/account" && req.method === "DELETE") {
       await env.DATA.delete(`data:${s.id}`);
+      await env.DATA.delete(`user:${s.id}`);
       await env.DATA.delete(`sess:${s.token}`);
       return json(req, env, { ok: true });
     }
