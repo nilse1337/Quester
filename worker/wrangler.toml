@@ -15,3 +15,8 @@ DC_AUTH_URL = "https://damagecheck-auth.damagecheck.workers.dev"
 [[kv_namespaces]]
 binding = "DATA"
 id = "KV_NAMESPACE_ID"
+
+# The damagecheck.it login Worker, to check that an admin-panel login really is an admin.
+[[services]]
+binding = "DC"
+service = "damagecheck-auth"
