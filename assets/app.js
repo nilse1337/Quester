@@ -70,8 +70,13 @@ function applySynced(d) {
 let data, P, regionName;
 
 // ---- images & links ----------------------------------------------------------
-const itemIcon = (id) =>
-  `<img class="icon" loading="lazy" alt="" src="img/items/${id}.png" onerror="if(this.dataset.f){this.style.display='none'}else{this.dataset.f=1;this.src='https://cdn.meowdb.com/icons/${id}.png'}">`;
+// Classic item ids are not GMS ids, so a maplestory.io icon is only used when the item's
+// name matched a GMS item (data.icons, built by scripts/build-data.mjs); otherwise MeowDB's.
+const itemIcon = (id) => {
+  const gms = data.icons?.[id];
+  const src = gms ? `https://maplestory.io/api/GMS/83/item/${gms}/icon` : `https://cdn.meowdb.com/icons/${id}.png`;
+  return `<img class="icon" loading="lazy" alt="" src="${src}" onerror="if(this.dataset.f||!${gms ? 1 : 0}){this.style.display='none'}else{this.dataset.f=1;this.src='https://cdn.meowdb.com/icons/${id}.png'}">`;
+};
 // Map and monster pictures are copied into img/ when the site is deployed (scripts/fetch-images.mjs);
 // MeowDB itself is the fallback.
 const mobIcon = (id) =>

@@ -272,6 +272,28 @@ async function main() {
     };
   });
 
+  // ---- item icons ------------------------------------------------------------
+  // Classic World item ids differ from GMS ids (4000008 is Pig's Head in Classic but
+  // Charm of the Undead in GMS), so match items to maplestory.io by name instead.
+  // Items with no GMS match have no entry and show MeowDB's own icon in the browser.
+  log("maplestory.io item names");
+  const icons = {};
+  try {
+    const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const byName = {};
+    for (const it of await fetchJson("https://maplestory.io/api/GMS/83/item?count=100000")) (byName[norm(it.name)] ||= []).push(it.id);
+    for (const [id, name] of Object.entries(items)) {
+      // Same item type (first digit: equip/use/setup/etc) and the closest id wins, so "Leaf"
+      // the etc item does not get the icon of a face accessory that is also called "Leaf".
+      const pick = (byName[norm(name)] || [])
+        .filter((g) => String(g)[0] === id[0])
+        .sort((a, b) => Math.abs(a - id) - Math.abs(b - id))[0];
+      if (pick) icons[id] = String(pick);
+    }
+  } catch (e) {
+    log(`maplestory.io item list skipped: ${e.message}`);
+  }
+
   // Only keep drop info for items quests need.
   const needItems = new Set(quests.flatMap((q) => q.need.filter((n) => n.k === "item").map((n) => n.id)));
   const itemDrops = {};
@@ -286,6 +308,7 @@ async function main() {
     maps,
     mobs,
     items,
+    icons,
     drops: itemDrops,
   };
 
