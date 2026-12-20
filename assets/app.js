@@ -1,6 +1,7 @@
 import { createPlanner } from "./planner.js";
 import { initMapTip } from "./maptip.js";
 import { initMapView } from "./mapview.js";
+import { initAccount } from "./account.js";
 import { initHere } from "./here.js";
 import { initScan } from "./scan.js";
 
@@ -40,7 +41,31 @@ const state = Object.assign(
 const selected = new Set(state.selected);
 const done = new Set(state.done);
 const stepsDone = new Set(state.stepsDone);
-const save = () => localStorage.setItem(STORE, JSON.stringify({ ...state, selected: [...selected], done: [...done], stepsDone: [...stepsDone] }));
+const save = () => {
+  localStorage.setItem(STORE, JSON.stringify({ ...state, selected: [...selected], done: [...done], stepsDone: [...stepsDone] }));
+  ctxRef?.onSaved?.();
+};
+// What is kept in sync between devices when logged in (see account.js).
+const syncData = () => ({ selected: [...selected], done: [...done], stepsDone: [...stepsDone], scanned: state.scanned || [], level: state.level });
+function applySynced(d) {
+  const fill = (set, list) => {
+    set.clear();
+    for (const id of list || []) set.add(id);
+  };
+  fill(selected, (d.selected || []).filter((id) => P.qById.has(id)));
+  fill(done, (d.done || []).filter((id) => P.qById.has(id)));
+  fill(stepsDone, d.stepsDone);
+  state.scanned = (d.scanned || []).filter((id) => P.qById.has(id));
+  if (d.level) state.level = d.level;
+  ctxRef.applying = true;
+  save();
+  ctxRef.applying = false;
+  $("#myLevel").value = state.level;
+  routeDirty = true;
+  ctxRef.onDoneChanged?.();
+  selectionChanged();
+  if (location.hash.startsWith("#route")) renderRoute();
+}
 
 let data, P, regionName;
 
@@ -432,10 +457,12 @@ async function boot() {
     showQuest: questDialog,
   };
   ctxRef = ctx;
+  Object.assign(ctx, { syncData, applySynced });
   initMapView(ctx);
   initMapTip(ctx);
   here = initHere(ctx);
   scan = initScan(ctx);
+  initAccount(ctx);
 
   // Filters
   const regions = REGION_ORDER.filter((r) => data.quests.some((q) => q.region === r));

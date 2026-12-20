@@ -389,6 +389,17 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .qgroup.shut .chev { transform: rotate(-90deg); }
 .qgroup.foldall { margin-top: 2px; justify-content: flex-end; }
 
+/* account (Discord login) */
+.acct { position: relative; }
+.btn.discord { background: #5865f2; border-color: #5865f2; color: #fff; display: inline-flex; align-items: center; gap: 6px; }
+.btn.discord:hover { background: #4752c4; border-color: #4752c4; }
+.acct-me { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px 4px 4px; }
+.acct-me img { width: 24px; height: 24px; border-radius: 50%; }
+.acct-me .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+.acct-me .dot.busy { background: var(--warn); }
+.acct-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; padding: 10px; display: flex; flex-direction: column; gap: 6px; width: 230px; box-shadow: 0 10px 30px #000a; }
+@media (max-width: 860px) { .btn.discord { font-size: 0; gap: 0; padding: 6px 8px; } .acct-me span { display: none; } }
+
 /* group headers: a full-width row with a light line under it */
 .qgroup:not(.foldall) {
   margin: 4px 0 0; padding: 10px 6px 9px; border-bottom: 1px solid #3a4560;
