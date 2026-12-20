@@ -71,7 +71,7 @@ let data, P, regionName;
 
 // ---- images & links ----------------------------------------------------------
 const itemIcon = (id) =>
-  `<img class="icon" loading="lazy" alt="" src="https://maplestory.io/api/GMS/83/item/${id}/icon" onerror="this.onerror=null;this.src='https://cdn.meowdb.com/icons/${id}.png'">`;
+  `<img class="icon" loading="lazy" alt="" src="img/items/${id}.png" onerror="if(this.dataset.f){this.style.display='none'}else{this.dataset.f=1;this.src='https://cdn.meowdb.com/icons/${id}.png'}">`;
 // Map and monster pictures are copied into img/ when the site is deployed (scripts/fetch-images.mjs);
 // MeowDB itself is the fallback.
 const mobIcon = (id) =>
