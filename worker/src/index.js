@@ -62,20 +62,31 @@ async function indexUser(env, user, data, updated = Date.now()) {
 }
 
 // The damagecheck.it admin panel sends its own login; damagecheck-auth says whether it is an admin.
-async function isAdmin(req, env) {
+// It is reached through the DC service binding (same Cloudflare account; a plain fetch from one
+// workers.dev Worker to another is often refused), with a normal fetch as fallback.
+async function adminCheck(req, env) {
   const a = req.headers.get("Authorization") || "";
-  if (!/^Bearer [\w-]{20,}$/.test(a)) return false;
-  try {
-    const r = await fetch(`${env.DC_AUTH_URL || "https://damagecheck-auth.damagecheck.workers.dev"}/me`, { headers: { Authorization: a } });
-    const j = await r.json();
-    return !!(r.ok && j.ok && j.admin);
-  } catch {
-    return false;
+  if (!/^Bearer \S{8,}$/.test(a)) return { ok: false, why: "no admin login sent" };
+  const base = env.DC_AUTH_URL || "https://damagecheck-auth.damagecheck.workers.dev";
+  const init = { headers: { Authorization: a, Origin: req.headers.get("Origin") || "https://damagecheck.it" } };
+  let last = "";
+  for (const via of [env.DC, null]) {
+    try {
+      const r = via ? await via.fetch(`${base}/me`, init) : await fetch(`${base}/me`, init);
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.ok && j.admin) return { ok: true };
+      if (r.ok && j.ok) return { ok: false, why: "this Discord account is not a damagecheck admin" };
+      last = `damagecheck login check answered ${r.status}${j.error ? " (" + j.error + ")" : ""}`;
+    } catch (e) {
+      last = `damagecheck login check failed: ${e.message}`;
+    }
   }
+  return { ok: false, why: last };
 }
 
 async function admin(req, env, path, url) {
-  if (!(await isAdmin(req, env))) return json(req, env, { ok: false, error: "no admin access" }, 403);
+  const chk = await adminCheck(req, env);
+  if (!chk.ok) return json(req, env, { ok: false, error: `no admin access: ${chk.why}` }, 403);
   if (path === "/admin/users" && req.method === "GET") {
     const users = [];
     let cursor;
