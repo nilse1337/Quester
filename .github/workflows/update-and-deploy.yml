@@ -59,14 +59,14 @@ jobs:
             git push
           fi
 
-      - name: Restore map and monster pictures
+      - name: Restore map, monster and item pictures
         uses: actions/cache@v4
         with:
           path: img
           key: img-${{ hashFiles('data/quester.json') }}
           restore-keys: img-
 
-      - name: Download new map and monster pictures
+      - name: Download new map, monster and item pictures
         continue-on-error: true
         run: node scripts/fetch-images.mjs
 
