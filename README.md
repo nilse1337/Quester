@@ -32,6 +32,8 @@ Logging in with Discord keeps your selected quests, done quests, done route step
 
 It runs on a small Cloudflare Worker in `worker/` (the same idea as on damagecheck.it): Discord OAuth plus Workers KV storage. `.github/workflows/deploy-worker.yml` deploys it whenever `worker/` changes, and it creates the KV namespace the first time.
 
+Everything is stored under the user's Discord id. The damagecheck.it admin panel has a **Quester** tab that lists these accounts and the quests each one finished: it calls `/admin/users` and `/admin/user?id=` with its own admin login, which this Worker checks at damagecheck-auth's `/me` (`DC_AUTH_URL`, `ADMIN_ORIGINS` in `worker/wrangler.toml`).
+
 One-time setup:
 
 1. **Discord:** in the [Developer Portal](https://discord.com/developers/applications), create an application (or reuse one). Under **OAuth2**, add the redirect `https://quester-auth.<your-subdomain>.workers.dev/callback`. Copy the **Client ID** and **Client Secret**.

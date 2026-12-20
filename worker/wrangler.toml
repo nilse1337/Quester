@@ -3,9 +3,14 @@
 name = "quester-auth"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
+# Lets this Worker call damagecheck-auth (another workers.dev Worker on the same account) over the internet.
+compatibility_flags = ["global_fetch_strictly_public"]
 
 [vars]
 ALLOWED_ORIGINS = "https://nilse1337.github.io,http://localhost:8765"
+# The damagecheck.it admin panel reads Quester accounts through /admin/*.
+ADMIN_ORIGINS = "https://damagecheck.it,https://www.damagecheck.it"
+DC_AUTH_URL = "https://damagecheck-auth.damagecheck.workers.dev"
 
 [[kv_namespaces]]
 binding = "DATA"
