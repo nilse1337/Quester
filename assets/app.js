@@ -148,7 +148,8 @@ function updateCount() {
   $("#selCount").textContent = `${n} selected`;
   $("#planCount").textContent = n ? `(${n})` : "";
   $("#nextbar").classList.toggle("on", n > 0);
-  $("#nextInfo").innerHTML = `<span><b>${n}</b> quest${n === 1 ? "" : "s"} selected</span>${n ? `<span class="rwline">${rewardLine(rewardTotals([...selected]))}</span>` : ""}`;
+  $("#undoCount").textContent = n;
+  $("#nextInfo").innerHTML = n ? `<span class="rwline">${rewardLine(rewardTotals([...selected]))}</span>` : "";
 }
 
 // ---- quests page -------------------------------------------------------------
