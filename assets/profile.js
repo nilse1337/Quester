@@ -1,0 +1,343 @@
+// "My Profile" (menu under your Discord name) with "Sync quests": enter your level and job,
+// tick what is in your quest log (by hand, from screenshots or by sharing the game window),
+// and every other quest up to your level is marked as done.
+import { createMatcher } from "./ocr-match.js";
+import { cropBox, getReader, prepare } from "./capture.js";
+import { JOBS, forJob, inventory, isRecurring, readCharacter } from "./inventory.js";
+
+const AUTO_MS = 2500;
+const REGIONS = ["MapleIsland", "VictoriaIsland", "Ossyria", "Other", "Event"];
+
+export function initProfile(ctx) {
+  const { data, P, state, selected, done, save, setSel, setDone, setLevel, esc, $, npcImg } = ctx;
+  const matcher = createMatcher(data.quests);
+  const dlg = $("#profileDlg");
+  const plural = (n, w = "quest") => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+  let view = "home"; // home | sync | result
+  let result = null; // {counts, prev, saved}
+  let search = "";
+  let share = null; // {stream, timer, lastSig, crop}
+  let reading = Promise.resolve(); // pictures are read one at a time
+  let queued = 0;
+
+  const prof = () => (state.profile ||= { job: "", log: [], syncedAt: 0, at: 0 });
+  const logIds = () => (state.profile?.log || []).filter((id) => P.qById.has(id));
+  // Every tick is saved straight away, so a half-finished sync is not lost either.
+  function saveProfile(change) {
+    Object.assign(prof(), change, { at: Date.now() });
+    save();
+  }
+  const statuses = () => inventory(data.quests, { level: state.level, job: state.profile?.job, log: logIds() });
+
+  // ---- views ----
+  function render() {
+    if (view === "sync") return renderSync();
+    dlg.classList.remove("wide");
+    const u = ctx.accountUser?.() || { name: "My Profile" };
+    const p = state.profile;
+    const head = `<div class="sethead"><h3 class="pf-name">${u.avatar ? `<img alt="" src="${esc(u.avatar)}">` : "👤"} ${esc(u.name)}</h3><button class="btn ghost" data-close title="Close">✕</button></div>`;
+    if (view === "result") {
+      const c = result.counts;
+      dlg.innerHTML = `${head}<div class="pf-result"><b>✔ Your quests are synced</b>
+        <ul><li><b>${c.complete}</b> marked as complete</li><li><b>${c.log}</b> in your quest log, added to your selection</li><li><b>${c.open}</b> still open${c.level ? ` (${c.level} above level ${state.level})` : ""}</li></ul>
+        <div class="note" role="status">${
+          result.saved === null ? "Saving to your Discord account…" : result.saved ? "Saved to your Discord account. You don't have to do this again." : "Saved in this browser, but your Discord account could not be reached. Quester tries again by itself."
+        }</div></div>
+        <div class="row"><button class="btn primary" data-close>Done</button><button class="btn" data-pf="undo">↺ Undo this sync</button></div>`;
+      return;
+    }
+    dlg.innerHTML = `${head}
+      <div class="pf-tiles"><div><small>Level</small><b>${state.level}</b></div><div><small>Job</small><b>${esc(p?.job || "Not set")}</b></div><div><small>Quests done</small><b>${done.size}</b></div></div>
+      <div class="note">${p?.syncedAt ? `Quests last synced on ${new Date(p.syncedAt).toLocaleDateString()}. Your progress is saved to your Discord account.` : "Already playing? Tell Quester which quests are in your quest log, and it marks everything you have finished."}</div>
+      <div class="row"><button class="btn primary" data-pf="sync">📋 Sync quests</button></div>`;
+  }
+
+  function renderSync() {
+    dlg.classList.add("wide");
+    const opt = (j) => `<option ${state.profile?.job === j ? "selected" : ""}>${esc(j)}</option>`;
+    const classes = [...new Set(Object.values(JOBS))];
+    dlg.innerHTML = `<div class="sethead"><h3>📋 Sync quests</h3><button class="btn ghost" data-close title="Close">✕</button></div>
+      <div class="pf-step"><b><i>1</i> Your character</b>
+        <div class="row"><label class="field">Level <input id="pfLevel" type="number" min="1" max="200" value="${state.level}"></label>
+        <label class="field">Job <select id="pfJob"><option value="">Choose your job</option>${classes
+          .map((c) => (c === "Beginner" ? opt(c) : `<optgroup label="${c}">${Object.keys(JOBS).filter((j) => JOBS[j] === c).map(opt).join("")}</optgroup>`))
+          .join("")}</select></label></div></div>
+      <div class="pf-step"><b><i>2</i> Read it from your game</b> <span class="muted small">optional</span>
+        <div class="note">Show your <b>quest log</b> to tick your quests, and your <b>stat window</b> to fill in level and job. Pictures stay on your own device.</div>
+        <div class="row"><button class="btn" data-pf="files">🖼️ Add screenshots</button><button class="btn" data-pf="share">🖥️ Share game window</button><span class="muted small">or paste with Ctrl+V</span>
+          <input id="pfFiles" type="file" accept="image/*" multiple hidden></div>
+        <div id="pfShare" hidden><div class="scan-stage" id="pfStage"><video id="pfVideo" muted playsinline></video><div class="scan-crop" id="pfCrop" hidden></div></div>
+          <div class="note">Scroll through your quest log; Quester reads it every few seconds. Drag a box over the quest names if it misses some.</div></div>
+        <div class="note" id="pfStatus" role="status"></div></div>
+      <div class="pf-step"><b><i>3</i> Tick every quest in your quest log</b>
+        <div class="search"><span>🔍</span><input id="pfSearch" type="search" placeholder="Search quest or NPC…" autocomplete="off" value="${esc(search)}"></div>
+        <div id="pfList"></div></div>
+      <div class="pf-foot"><span id="pfSum"></span><button class="btn primary" data-pf="apply">✔ I've ticked all quests in my log</button></div>`;
+    const video = $("#pfVideo");
+    const crop = cropBox({ stage: $("#pfStage"), video, box: $("#pfCrop"), active: () => share, onChange: () => share && (share.lastSig = null) });
+    if (share) {
+      share.crop = crop;
+      video.srcObject = share.stream;
+      video.play().catch(() => {});
+    }
+    showShare();
+    renderList();
+  }
+
+  const NOTE = { chain: "stays open: a quest before it isn't finished", recurring: "stays open unless ticked" };
+  function row(q, st, locked) {
+    const s = st.get(q.id);
+    return `<label class="pf-row ${s === "log" ? "on" : ""}">${locked ? "" : `<input type="checkbox" data-log="${q.id}" ${s === "log" ? "checked" : ""}>`}${npcImg(q.npc, "npcmini")}
+      <span><span class="qname">${esc(q.name)}</span><small class="muted">${esc(q.npc || "No NPC")}${s === "log" ? " · in your quest log" : NOTE[s] ? ` · ${NOTE[s]}` : ""}</small></span><span class="lv">Lv ${q.lv}</span></label>`;
+  }
+  function renderList() {
+    const st = statuses();
+    const s = search.trim().toLowerCase();
+    const shown = data.quests
+      .filter((q) => (st.get(q.id) === "log" || forJob(q, state.profile?.job)) && (!s || `${q.name} ${q.npc}`.toLowerCase().includes(s)))
+      .sort((a, b) => a.lv - b.lv || a.name.localeCompare(b.name));
+    const main = shown.filter((q) => st.get(q.id) === "log" || (!isRecurring(q) && q.lv <= state.level));
+    const recurring = shown.filter((q) => isRecurring(q) && st.get(q.id) !== "log" && q.lv <= state.level);
+    const above = shown.filter((q) => q.lv > state.level && st.get(q.id) !== "log");
+    // Keep opened groups open and the scroll position while ticking.
+    const opened = new Set([...dlg.querySelectorAll("#pfList details[open]")].map((d) => d.dataset.k));
+    const top = $("#pfList .pf-scroll")?.scrollTop || 0;
+    const fold = (k, title, list, locked) =>
+      list.length ? `<details data-k="${k}" ${s || opened.has(k) ? "open" : ""}><summary>${title} <span class="muted">${list.length}</span></summary>${list.map((q) => row(q, st, locked)).join("")}</details>` : "";
+    const groups = REGIONS.map((r) => [r, main.filter((q) => q.region === r)]).filter(([, l]) => l.length);
+    const ticked = data.quests.filter((q) => st.get(q.id) === "log");
+    $("#pfList").innerHTML = `${ticked.length ? `<div class="pf-ticked">${ticked.map((q) => `<button class="btn small" data-unlog="${q.id}" title="Untick">${esc(q.name)} ✕</button>`).join("")}</div>` : ""}<div class="pf-scroll">${
+      groups.map(([r, l]) => `<div class="pf-group">${esc(ctx.regionName(r))} <span class="muted">${l.length}</span></div>${l.map((q) => row(q, st)).join("")}`).join("") +
+        fold("recurring", "Daily, weekly and event quests", recurring) +
+        fold("above", `Above level ${state.level}: still open`, above, true) || `<div class="empty">No quests found.</div>`
+    }</div>`;
+    $("#pfList .pf-scroll").scrollTop = top;
+    const c = count(st);
+    $("#pfSum").innerHTML = state.profile?.job ? `<b>${c.log}</b> in your log · <b>${c.complete}</b> will be marked complete · <b>${c.open}</b> stay open` : "Choose your job first (step 1).";
+    dlg.querySelector('[data-pf="apply"]').disabled = !state.profile?.job;
+  }
+  function count(st) {
+    const c = { log: 0, complete: 0, level: 0, chain: 0, recurring: 0, job: 0 };
+    for (const s of st.values()) c[s]++;
+    c.open = c.level + c.chain;
+    return c;
+  }
+
+  // ---- reading pictures ----
+  const status = (html) => {
+    const el = $("#pfStatus");
+    if (el) el.innerHTML = html;
+  };
+  function useText(text) {
+    const char = readCharacter(text);
+    const msg = [];
+    if (char.level && char.level !== state.level) {
+      setLevel(char.level);
+      $("#pfLevel").value = state.level;
+    }
+    if (char.job && char.job !== state.profile?.job) {
+      saveProfile({ job: char.job });
+      $("#pfJob").value = char.job;
+    }
+    if (char.job) msg.push(`Found ${esc(char.job)}${char.level ? `, level ${char.level}` : ""}.`);
+
+    const log = new Set(logIds());
+    let added = 0, seen = 0;
+    const same = new Set(), high = new Set();
+    for (const m of matcher.matchText(text)) {
+      const quests = m.ids.map((id) => P.qById.get(id)).filter((q) => forJob(q, state.profile?.job));
+      const fits = quests.filter((q) => q.lv <= state.level);
+      if (quests.length) seen++;
+      if (fits.some((q) => log.has(q.id))) continue;
+      if (fits.length === 1) {
+        log.add(fits[0].id);
+        added++;
+      } else if (fits.length) same.add(fits[0].name); // several quests with this name
+      else if (quests.length) high.add(`${quests[0].name} (Lv ${quests[0].lv})`);
+    }
+    if (added) saveProfile({ log: [...log] });
+    if (seen) msg.push(`Found ${plural(seen)}, ${added ? `${added} newly ticked` : "nothing new"}.`);
+    if (same.size) msg.push(`Several quests share this name, so tick the right one yourself: <b>${[...same].map(esc).join(", ")}</b>.`);
+    if (high.size) msg.push(`Above your level, so not ticked: <b>${[...high].map(esc).join(", ")}</b>. Is your level right?`);
+    if (added || char.job) renderList();
+    return msg.join(" ");
+  }
+  // Read one picture after the other. get() returns {canvas} or null.
+  function read(get, label = "") {
+    queued++;
+    reading = reading.then(async () => {
+      try {
+        const pic = await get();
+        if (!pic || !dlg.open || view !== "sync") return;
+        const reader = await getReader(() => status("Loading the text reader (first time only, about 5 MB)…"));
+        status(`Reading${label ? ` ${esc(label)}` : ""}…`);
+        const { data: res } = await reader.recognize(pic.canvas);
+        if (!dlg.open || view !== "sync") return;
+        status(useText(res.text) || "No quest names found. Open the quest log and make sure the names are readable.");
+      } catch (err) {
+        status(`Could not read the picture: ${esc(err.message || err)}`);
+      } finally {
+        queued--;
+      }
+    });
+  }
+  function readFiles(files) {
+    for (const f of files)
+      if (f.type.startsWith("image/"))
+        read(async () => {
+          const b = await createImageBitmap(f);
+          return prepare(b, b.width, b.height);
+        }, f.name);
+  }
+
+  // ---- sharing the game window ----
+  function showShare() {
+    $("#pfShare").hidden = !share;
+    dlg.querySelector('[data-pf="share"]').textContent = share ? "⏹ Stop sharing" : "🖥️ Share game window";
+  }
+  async function startShare() {
+    if (!navigator.mediaDevices?.getDisplayMedia) return status("This browser cannot share the screen. Add screenshots instead.");
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 5 } }, audio: false });
+    } catch {
+      return status("Sharing was cancelled.");
+    }
+    if (!dlg.open || view !== "sync") return stream.getTracks().forEach((t) => t.stop());
+    share = { stream, lastSig: null, timer: setInterval(tick, AUTO_MS) };
+    stream.getVideoTracks()[0].addEventListener("ended", stopShare);
+    renderSync();
+    status("Sharing. Open your quest log in the game.");
+  }
+  function tick() {
+    if (!share || queued) return;
+    const v = $("#pfVideo");
+    const pic = v && prepare(v, v.videoWidth, v.videoHeight, share.crop.get());
+    if (!pic || pic.sig === share.lastSig) return; // nothing changed on screen
+    share.lastSig = pic.sig;
+    read(() => pic);
+  }
+  function stopShare() {
+    if (!share) return;
+    clearInterval(share.timer);
+    share.stream.getTracks().forEach((t) => t.stop());
+    share = null;
+    if (view === "sync" && $("#pfShare")) showShare();
+  }
+
+  // ---- applying ----
+  async function apply() {
+    const st = statuses();
+    const ids = (...want) => [...st].filter(([, s]) => want.includes(s)).map(([id]) => id);
+    const counts = count(st);
+    if (!counts.log && !confirm(`You ticked no quests, so all ${counts.complete} quests up to level ${state.level} will be marked complete. Is your quest log empty?`)) return;
+    const prev = { done: [...done], selected: [...selected], syncedAt: state.profile.syncedAt };
+    stopShare();
+    setDone(ids("log", "level", "chain"), false);
+    setDone(ids("complete"), true);
+    setSel(ids("log"), true);
+    saveProfile({ syncedAt: Date.now() });
+    ctx.selectionChanged();
+    await finish({ counts, prev, saved: null });
+  }
+  async function finish(r) {
+    result = r;
+    view = "result";
+    render();
+    r.saved = await ctx.saveToAccount();
+    if (view === "result" && result === r) render();
+  }
+  async function undo() {
+    const { prev } = result;
+    setDone([...done], false);
+    setDone(prev.done, true);
+    setSel([...selected], false);
+    setSel(prev.selected, true);
+    saveProfile({ syncedAt: prev.syncedAt });
+    ctx.selectionChanged();
+    view = "sync";
+    render();
+    status("The sync was undone. Your ticks are still here.");
+    await ctx.saveToAccount();
+  }
+
+  // ---- events ----
+  dlg.addEventListener("click", (e) => {
+    if (e.target === dlg || e.target.closest("[data-close]")) return dlg.close();
+    const a = e.target.closest("[data-pf]")?.dataset.pf;
+    if (a === "sync") {
+      // Quests finished since the last sync are no longer in the log.
+      if (logIds().some((id) => done.has(id))) saveProfile({ log: logIds().filter((id) => !done.has(id)) });
+      view = "sync";
+      render();
+    }
+    const un = e.target.closest("[data-unlog]")?.dataset.unlog;
+    if (un) {
+      saveProfile({ log: logIds().filter((id) => id !== un) });
+      renderList();
+    }
+    if (a === "files") $("#pfFiles").click();
+    if (a === "share") share ? stopShare() : startShare();
+    if (a === "apply") apply();
+    if (a === "undo") undo();
+  });
+  dlg.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.id === "pfLevel") {
+      setLevel(t.value);
+      t.value = state.level;
+      dropUnfit();
+    } else if (t.id === "pfJob") {
+      saveProfile({ job: t.value });
+      dropUnfit();
+    } else if (t.id === "pfFiles") {
+      readFiles([...t.files]);
+      t.value = "";
+    } else if (t.dataset.log) {
+      const log = new Set(logIds());
+      t.checked ? log.add(t.dataset.log) : log.delete(t.dataset.log);
+      saveProfile({ log: [...log] });
+      renderList();
+    }
+  });
+  // Quests above the level or for another job can't be in the log.
+  function dropUnfit() {
+    const log = logIds().filter((id) => P.qById.get(id).lv <= state.level && forJob(P.qById.get(id), state.profile?.job));
+    if (log.length !== logIds().length) saveProfile({ log });
+    renderList();
+  }
+  dlg.addEventListener("input", (e) => {
+    if (e.target.id !== "pfSearch") return;
+    search = e.target.value;
+    renderList();
+  });
+  document.addEventListener("paste", (e) => {
+    if (!dlg.open || view !== "sync" || !e.clipboardData?.files.length) return;
+    e.preventDefault();
+    readFiles([...e.clipboardData.files]);
+  });
+  dlg.addEventListener("dragover", (e) => view === "sync" && e.preventDefault());
+  dlg.addEventListener("drop", (e) => {
+    if (view !== "sync") return;
+    e.preventDefault();
+    readFiles([...e.dataTransfer.files]);
+  });
+  dlg.addEventListener("close", stopShare);
+
+  ctx.openProfile = () => {
+    view = "home";
+    search = "";
+    render();
+    dlg.showModal();
+  };
+  // New data came in from another device.
+  ctx.onProfileChanged = () => {
+    if (!dlg.open) return;
+    if (view === "sync") {
+      $("#pfLevel").value = state.level;
+      $("#pfJob").value = state.profile?.job || "";
+      renderList();
+    } else if (view === "home") render();
+  };
+}
