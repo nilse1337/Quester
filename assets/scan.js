@@ -6,7 +6,7 @@ const TESSERACT = "https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesserac
 const AUTO_MS = 2500;
 
 export function initScan(ctx) {
-  const { data, P, state, selected, save, setSel, esc, $, npcImg } = ctx;
+  const { data, P, state, selected, done, save, setSel, esc, $, npcImg } = ctx;
   const matcher = createMatcher(data.quests);
   const panel = $("#scanPanel"), video = $("#scanVideo"), stage = $("#scanStage"), cropEl = $("#scanCrop");
   const status = (t) => ($("#scanStatus").innerHTML = t);
@@ -153,8 +153,10 @@ export function initScan(ctx) {
         seenNow.set(m.name, k);
         // A name used by several quests (e.g. donation chains) is recorded once per time it
         // shows on screen, so scanning the same window again adds nothing.
-        if (m.ids.filter((x) => state.scanned.includes(x)).length >= k) continue;
-        const id = m.ids.find((x) => !state.scanned.includes(x));
+        // Done quests are skipped: they stay out of the list.
+        const open = m.ids.filter((x) => !done.has(x));
+        if (open.filter((x) => state.scanned.includes(x)).length >= k) continue;
+        const id = open.find((x) => !state.scanned.includes(x));
         if (id) {
           state.scanned.push(id);
           added++;
@@ -196,18 +198,20 @@ export function initScan(ctx) {
     const i = AREAS.indexOf(area(id));
     return i < 0 ? AREAS.length : i;
   };
+  // Done quests are hidden, but stay recorded so that undoing "done" brings them back.
+  const recorded = () => state.scanned.filter((id) => !done.has(id));
   function renderList() {
-    const list = state.scanned;
-    list.sort((a, b) => areaRank(a) - areaRank(b)); // stable: keeps the order inside an area
+    state.scanned.sort((a, b) => areaRank(a) - areaRank(b)); // stable: keeps the order inside an area
+    const list = recorded();
     $("#scanCount").textContent = list.length ? `${list.length}` : "";
     let lastArea = null;
     $("#scanList").innerHTML = list.length
       ? list
-          .map((id, i) => {
+          .map((id) => {
             const q = P.qById.get(id);
             const head = q.region !== lastArea ? `<li class="sgroup">${esc(ctx.regionName(q.region))} <span class="muted">${list.filter((x) => area(x) === q.region).length}</span></li>` : "";
             lastArea = q.region;
-            return `${head}<li data-i="${i}">${npcImg(q.npc, "npcmini")}<span class="sname"><a class="qref" data-info="${id}">${esc(q.name)}</a><small class="muted">${esc(q.npc || "")} · Lv ${q.lv}${selected.has(id) ? " · ✓ selected" : ""}</small></span>
+            return `${head}<li data-id="${id}">${npcImg(q.npc, "npcmini")}<span class="sname"><a class="qref" data-info="${id}">${esc(q.name)}</a><small class="muted">${esc(q.npc || "")} · Lv ${q.lv}${selected.has(id) ? " · ✓ selected" : ""}</small></span>
               <span class="sbtn"><button class="btn ghost small" data-mv="-1" title="Move up">↑</button><button class="btn ghost small" data-mv="1" title="Move down">↓</button><button class="btn ghost small" data-rm title="Remove">✕</button></span></li>`;
           })
           .join("")
@@ -215,12 +219,15 @@ export function initScan(ctx) {
     for (const b of ["#scanAdd", "#scanOnly"]) $(b).disabled = !list.length;
   }
   $("#scanList").addEventListener("click", (e) => {
-    const li = e.target.closest("li[data-i]");
+    const li = e.target.closest("li[data-id]");
     if (!li) return;
-    const i = Number(li.dataset.i), list = state.scanned;
+    const list = state.scanned, i = list.indexOf(li.dataset.id);
+    if (i < 0) return;
     const mv = e.target.closest("[data-mv]");
     if (mv) {
-      const j = i + Number(mv.dataset.mv);
+      const step = Number(mv.dataset.mv);
+      let j = i + step;
+      while (done.has(list[j])) j += step; // jump over hidden quests
       if (j < 0 || j >= list.length || area(list[j]) !== area(list[i])) return; // move inside its area
       [list[i], list[j]] = [list[j], list[i]];
     } else if (e.target.closest("[data-rm]")) list.splice(i, 1);
@@ -229,14 +236,14 @@ export function initScan(ctx) {
     renderList();
   });
   $("#scanAdd").onclick = () => {
-    setSel(state.scanned, true);
+    setSel(recorded(), true);
     ctx.selectionChanged();
     renderList();
-    status(`Added ${state.scanned.length} quests to your selection. <a href="#route">Plan the route →</a>`);
+    status(`Added ${recorded().length} quests to your selection. <a href="#route">Plan the route →</a>`);
   };
   $("#scanOnly").onclick = () => {
     setSel([...selected], false);
-    setSel(state.scanned, true);
+    setSel(recorded(), true);
     ctx.selectionChanged();
     location.hash = "#route";
   };
@@ -246,6 +253,7 @@ export function initScan(ctx) {
     renderList();
   };
 
+  ctx.onDoneChanged = renderList;
   renderList();
   return { stop };
 }

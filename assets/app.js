@@ -52,8 +52,8 @@ function applySynced(d) {
     set.clear();
     for (const id of list || []) set.add(id);
   };
-  fill(selected, (d.selected || []).filter((id) => P.qById.has(id)));
   fill(done, (d.done || []).filter((id) => P.qById.has(id)));
+  fill(selected, (d.selected || []).filter((id) => P.qById.has(id) && !done.has(id)));
   fill(stepsDone, d.stepsDone);
   state.scanned = (d.scanned || []).filter((id) => P.qById.has(id));
   if (d.level) state.level = d.level;
