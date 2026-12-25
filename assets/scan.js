@@ -1,7 +1,7 @@
 // Screen-share scan: read quest names from the shared game window with OCR
 // (Tesseract.js, runs in the browser) and record them in the order they show up.
 import { createMatcher } from "./ocr-match.js";
-import { cropBox, getReader, prepare } from "./capture.js";
+import { cropBox, prepare, readPicture } from "./capture.js";
 
 const AUTO_MS = 2500;
 
@@ -69,11 +69,10 @@ export function initScan(ctx) {
     busy = true;
     const mine = batch;
     try {
-      const w = await getReader(() => status("Loading the text reader (first time only, about 5 MB)…"));
       status("Reading…");
-      const { data: res } = await w.recognize(f.canvas);
+      const res = await readPicture(f, () => status("Loading the text reader (first time only, about 5 MB)…"));
       if (mine !== batch) return;
-      const found = matcher.matchText(res.text);
+      const found = res.tab === "completed" ? [] : matcher.matchText(res.lines.join("\n"));
       let added = 0;
       const seenNow = new Map(); // name -> times seen in this frame
       for (const m of found) {
@@ -94,8 +93,10 @@ export function initScan(ctx) {
       renderList();
       const t = new Date().toLocaleTimeString();
       status(
-        found.length
-          ? `${t}: found ${found.length} quest name${found.length > 1 ? "s" : ""}${added ? `, ${added} new` : ", nothing new"}.`
+        res.tab === "completed"
+          ? `${t}: the <b>Completed</b> tab is open, so nothing was recorded. Open <b>In Progress</b> or <b>Available</b>.`
+          : found.length
+          ? `${t}: found ${found.length} quest name${found.length > 1 ? "s" : ""}${added ? `, ${added} new` : ", nothing new"}.${found.some((m) => m.ids.length > 1) ? " Some names are quest chains: check in the list if that is your step." : ""}`
           : `${t}: no quest names found. Open the quest log and drag a box over the names.`
       );
     } catch (err) {

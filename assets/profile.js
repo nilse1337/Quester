@@ -2,8 +2,8 @@
 // tick what is in your quest log (by hand, from screenshots or by sharing the game window),
 // and every other quest up to your level is marked as done.
 import { createMatcher } from "./ocr-match.js";
-import { cropBox, getReader, prepare } from "./capture.js";
-import { JOBS, forJob, inventory, isRecurring, readCharacter } from "./inventory.js";
+import { cropBox, prepare, readPicture } from "./capture.js";
+import { JOBS, forJob, inventory, isRecurring } from "./inventory.js";
 
 const AUTO_MS = 2500;
 const REGIONS = ["MapleIsland", "VictoriaIsland", "Ossyria", "Other", "Event"];
@@ -29,6 +29,10 @@ export function initProfile(ctx) {
     Object.assign(prof(), change, { at: Date.now() });
     save();
   }
+  // Names read from the game that can be several quests, until enough of those are ticked.
+  // [{key, title, ids, n: how often the name was in one picture}]
+  const dismissed = new Set();
+  const questions = () => (state.profile?.ask || []).filter((a) => a.ids.filter((id) => logIds().includes(id)).length < a.n && a.ids.some((id) => P.qById.has(id)));
   const statuses = () => inventory(data.quests, { level: state.level, job: state.profile?.job, log: logIds() });
 
   // ---- views ----
@@ -65,7 +69,7 @@ export function initProfile(ctx) {
           .map((c) => (c === "Beginner" ? opt(c) : `<optgroup label="${c}">${Object.keys(JOBS).filter((j) => JOBS[j] === c).map(opt).join("")}</optgroup>`))
           .join("")}</select></label></div></div>
       <div class="pf-step"><b><i>2</i> Read it from your game</b> <span class="muted small">optional</span>
-        <div class="note">Show your <b>quest log</b> to tick your quests, and your <b>stat window</b> to fill in level and job. Pictures stay on your own device.</div>
+        <div class="note">Show your <b>quest log</b> on the <b>In Progress</b> tab. Level and job are read from the bar at the bottom of the game. Pictures stay on your own device.</div>
         <div class="row"><button class="btn" data-pf="files">🖼️ Add screenshots</button><button class="btn" data-pf="share">🖥️ Share game window</button><span class="muted small">or paste with Ctrl+V</span>
           <input id="pfFiles" type="file" accept="image/*" multiple hidden></div>
         <div id="pfShare" hidden><div class="scan-stage" id="pfStage"><video id="pfVideo" muted playsinline></video><div class="scan-crop" id="pfCrop" hidden></div></div>
@@ -109,7 +113,17 @@ export function initProfile(ctx) {
       list.length ? `<details data-k="${k}" ${s || opened.has(k) ? "open" : ""}><summary>${title} <span class="muted">${list.length}</span></summary>${list.map((q) => row(q, st, locked)).join("")}</details>` : "";
     const groups = REGIONS.map((r) => [r, main.filter((q) => q.region === r)]).filter(([, l]) => l.length);
     const ticked = data.quests.filter((q) => st.get(q.id) === "log");
-    $("#pfList").innerHTML = `${ticked.length ? `<div class="pf-ticked">${ticked.map((q) => `<button class="btn small" data-unlog="${q.id}" title="Untick">${esc(q.name)} ✕</button>`).join("")}</div>` : ""}<div class="pf-scroll">${
+    const asks = questions()
+      .map(
+        (a) => `<div class="pf-ask"><div><b>${esc(a.title)}</b> Which step are you on?<button class="btn ghost small" data-unask="${esc(a.key)}" title="Not in my quest log">✕</button></div>
+        ${a.ids
+          .map((id) => P.qById.get(id))
+          .filter((q) => q && st.get(q.id) !== "log")
+          .map((q) => `<button class="btn small" data-pick="${q.id}" title="${esc(q.need.map((n) => `${n.c}× ${n.nm}`).join(", "))}">${esc(q.name)}${q.need.length ? `<small>${esc(q.need.slice(0, 2).map((n) => `${n.c}× ${n.nm}`).join(", "))}${q.need.length > 2 ? "…" : ""}</small>` : ""}</button>`)
+          .join("")}</div>`
+      )
+      .join("");
+    $("#pfList").innerHTML = `${asks}${ticked.length ? `<div class="pf-ticked">${ticked.map((q) => `<button class="btn small" data-unlog="${q.id}" title="Untick">${esc(q.name)} ✕</button>`).join("")}</div>` : ""}<div class="pf-scroll">${
       groups.map(([r, l]) => `<div class="pf-group">${esc(ctx.regionName(r))} <span class="muted">${l.length}</span></div>${l.map((q) => row(q, st)).join("")}`).join("") +
         fold("recurring", "Daily, weekly and event quests", recurring) +
         fold("above", `Above level ${state.level}: still open`, above, true) || `<div class="empty">No quests found.</div>`
@@ -117,8 +131,9 @@ export function initProfile(ctx) {
     $("#pfList .pf-scroll").scrollTop = top;
     const c = count(st);
     $("#pfSum").innerHTML = state.profile?.job ? `<b>${c.log}</b> in your log · <b>${c.complete}</b> will be marked complete · <b>${c.open}</b> stay open` : "Choose your job first (step 1).";
-    dlg.querySelector('[data-pf="reset"]').disabled = !logIds().length;
-    dlg.querySelector('[data-pf="apply"]').disabled = !state.profile?.job;
+    if (state.profile?.job && asks) $("#pfSum").textContent = "First choose your step for the quest chains above the list.";
+    dlg.querySelector('[data-pf="reset"]').disabled = !logIds().length && !asks;
+    dlg.querySelector('[data-pf="apply"]').disabled = !state.profile?.job || !!asks;
   }
   function count(st) {
     const c = { log: 0, complete: 0, level: 0, chain: 0, recurring: 0, job: 0 };
@@ -132,8 +147,7 @@ export function initProfile(ctx) {
     const el = $("#pfStatus");
     if (el) el.innerHTML = html;
   };
-  function useText(text) {
-    const char = readCharacter(text);
+  function useResult(char) {
     const msg = [];
     if (char.level && char.level !== state.level) {
       setLevel(char.level);
@@ -143,30 +157,42 @@ export function initProfile(ctx) {
       saveProfile({ job: char.job });
       $("#pfJob").value = char.job;
     }
-    if (char.job) msg.push(`Found ${esc(char.job)}${char.level ? `, level ${char.level}` : ""}.`);
+    if (char.job) msg.push(`Found ${esc(char.job)}${char.level ? `, level ${char.level} (please check)` : ""}.`);
+    if (char.tab && char.tab !== "progress") {
+      if (char.job || char.level) renderList();
+      msg.push(`The <b>${char.tab === "completed" ? "Completed" : "Available"}</b> tab is open, so no quests were ticked. Open <b>In Progress</b>.`);
+      return msg.join(" ");
+    }
 
     const log = new Set(logIds());
     let added = 0, seen = 0;
-    const same = new Set(), high = new Set();
-    for (const m of matcher.matchText(text)) {
+    const high = new Set(), times = new Map();
+    let ask = [...(prof().ask || [])];
+    for (const m of matcher.matchText(char.lines.join("\n"))) {
       const quests = m.ids.map((id) => P.qById.get(id)).filter((q) => forJob(q, state.profile?.job));
       const fits = quests.filter((q) => q.lv <= state.level);
       if (quests.length) seen++;
-      if (fits.some((q) => log.has(q.id))) continue;
       if (fits.length === 1) {
+        if (!log.has(fits[0].id)) added++;
         log.add(fits[0].id);
-        added++;
-      } else if (fits.length) same.add(fits[0].name); // several quests with this name
-      else if (quests.length) high.add(`${quests[0].name} (Lv ${quests[0].lv})`);
+      } else if (fits.length) {
+        // One name for several quests (the steps of a chain): ask which one it is.
+        const key = m.name;
+        times.set(key, (times.get(key) || 0) + 1);
+        const known = ask.find((a) => a.key === key);
+        if (dismissed.has(key)) continue;
+        if (!known) ask.push({ key, title: m.line.replace(/^[^a-z0-9[]+/i, ""), ids: fits.map((q) => q.id), n: 1 });
+        else if (times.get(key) > known.n) ask = ask.map((a) => (a === known ? { ...a, n: times.get(key) } : a));
+      } else if (quests.length) high.add(`${quests[0].name} (Lv ${quests[0].lv})`);
     }
-    if (added) saveProfile({ log: [...log] });
+    if (added || JSON.stringify(ask) !== JSON.stringify(prof().ask || [])) saveProfile({ log: [...log], ask });
     if (seen) msg.push(`Found ${plural(seen)}, ${added ? `${added} newly ticked` : "nothing new"}.`);
-    if (same.size) msg.push(`Several quests share this name, so tick the right one yourself: <b>${[...same].map(esc).join(", ")}</b>.`);
+    if (questions().length) msg.push("The game shows only the name of some quest chains: choose your step below.");
     if (high.size) msg.push(`Above your level, so not ticked: <b>${[...high].map(esc).join(", ")}</b>. Is your level right?`);
-    if (added || char.job) renderList();
+    renderList();
     return msg.join(" ");
   }
-  // Read one picture after the other. get() returns {canvas} or null.
+  // Read one picture after the other. get() returns a picture from prepare() or null.
   function read(get, label = "") {
     queued++;
     const mine = batch;
@@ -174,11 +200,10 @@ export function initProfile(ctx) {
       try {
         const pic = await get();
         if (!pic || !dlg.open || view !== "sync" || mine !== batch) return;
-        const reader = await getReader(() => status("Loading the text reader (first time only, about 5 MB)…"));
         status(`Reading${label ? ` ${esc(label)}` : ""}…`);
-        const { data: res } = await reader.recognize(pic.canvas);
+        const res = await readPicture(pic, () => status("Loading the text reader (first time only, about 5 MB)…"));
         if (!dlg.open || view !== "sync" || mine !== batch) return;
-        status(useText(res.text) || "No quest names found. Open the quest log and make sure the names are readable.");
+        status(useResult(res) || "No quest names found. Open the quest log and make sure the names are readable.");
       } catch (err) {
         status(`Could not read the picture: ${esc(err.message || err)}`);
       } finally {
@@ -202,7 +227,8 @@ export function initProfile(ctx) {
     beforeReset = logIds();
     batch++;
     if (share) share.paused = true;
-    saveProfile({ log: [] });
+    dismissed.clear();
+    saveProfile({ log: [], ask: [] });
     showShare();
     renderList();
     status(`Unticked ${plural(beforeReset.length)}. ${share ? "Open the right tab in your quest log, then press <b>Continue reading</b>. " : ""}<button class="btn small" data-pf="unreset">Undo reset</button>`);
@@ -255,7 +281,7 @@ export function initProfile(ctx) {
     setDone(ids("log", "level", "chain"), false);
     setDone(ids("complete"), true);
     setSel(ids("log"), true);
-    saveProfile({ syncedAt: Date.now() });
+    saveProfile({ syncedAt: Date.now(), ask: [] });
     ctx.selectionChanged();
     await finish({ counts, prev, saved: null });
   }
@@ -293,6 +319,17 @@ export function initProfile(ctx) {
     const un = e.target.closest("[data-unlog]")?.dataset.unlog;
     if (un) {
       saveProfile({ log: logIds().filter((id) => id !== un) });
+      renderList();
+    }
+    const pick = e.target.closest("[data-pick]")?.dataset.pick;
+    if (pick) {
+      saveProfile({ log: [...new Set([...logIds(), pick])] });
+      renderList();
+    }
+    const unask = e.target.closest("[data-unask]")?.dataset.unask;
+    if (unask) {
+      dismissed.add(unask);
+      saveProfile({ ask: state.profile.ask.filter((x) => x.key !== unask) });
       renderList();
     }
     if (a === "files") $("#pfFiles").click();

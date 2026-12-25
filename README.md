@@ -53,6 +53,7 @@ node scripts/fetch-images.mjs         # map pictures and monster sprites into im
 node scripts/test-planner.mjs         # sanity checks for the route planner
 node scripts/test-ocr-match.mjs       # checks for the quest-name matcher of the game scan
 node scripts/test-inventory.mjs       # checks for Sync quests
+node scripts/test-gameui.mjs          # checks for finding the quest window in a screenshot
 python3 -m http.server 8765           # then open http://localhost:8765
 cd worker && npx wrangler dev --port 8787   # login worker; in the browser console:
                                             # localStorage.setItem("quester.authUrl", "http://localhost:8787")

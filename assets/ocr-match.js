@@ -32,31 +32,44 @@ export function createMatcher(quests) {
   const names = [];
   const seen = new Set();
   for (const q of quests) {
-    const n = norm(q.name.replace(/^\[[^\]]*\]\s*/, ""));
-    if (n.length < 4) continue;
-    if (!seen.has(n)) names.push({ n, ids: [] });
-    seen.add(n);
-    names.find((x) => x.n === n).ids.push(q.id);
+    // The quest log in the game shows a chain under the name of the chain, not of the step.
+    // Names like "[Event] Winter Box" are kept with and without the part in brackets.
+    for (const name of [q.name, q.chain]) {
+      for (const n of new Set([norm(name), norm((name || "").replace(/^\[[^\]]*\]\s*/, ""))])) {
+        if (n.length < 4) continue;
+        if (!seen.has(n)) names.push({ n, ids: [] });
+        seen.add(n);
+        const ids = names.find((x) => x.n === n).ids;
+        if (!ids.includes(q.id)) ids.push(q.id);
+      }
+    }
   }
   // longest first so "the sage's burden 2" wins over "the sage's burden"
   names.sort((a, b) => b.n.length - a.n.length);
 
   function matchLine(raw) {
-    const truncated = /(\.\.+|…)\s*$/.test(raw.trim());
-    // drop level tags and status words the quest log shows next to names
-    const line = norm(raw)
-      .replace(/\b(lv|lvl|level)\s*\d+\b/g, " ")
+    if (/\(\d+\)?\s*$/.test(raw)) return null; // area header, "Henesys (1)"
+    const truncated = /[.…]\s*$/.test(raw);
+    const plain = norm(raw).replace(/\b(lv|lvl|level)\s*\d+\b/g, " ").replace(/\s+/g, " ").trim();
+    // Status words can stand next to a name, but also be part of it ("Building a New House"),
+    // so they are only dropped when the line as it is gives nothing.
+    const bare = plain
       .replace(/\b(in progress|completed|complete|available|new)\b/g, " ")
       .replace(/\s+/g, " ")
       .trim();
+    return find(plain, truncated) || (bare !== plain ? find(bare, truncated) : null);
+  }
+
+  function find(line, truncated) {
     if (line.length < 4) return null;
-    // 1. the whole quest name appears in the line
-    for (const x of names) if (x.n.length >= 6 && (` ${line} `).includes(` ${x.n} `)) return { ...x, score: 1 };
-    // 2. name cut off with "..": prefix match, if only one quest fits
-    if (truncated && line.length >= 8) {
-      const hits = names.filter((x) => x.n.startsWith(line));
-      if (hits.length === 1) return { ...hits[0], score: 0.95 };
+    // 1. name cut off with "...": every quest that starts like this (OCR mistakes allowed)
+    if (truncated && line.length >= 8 && !seen.has(line)) {
+      let hits = names.filter((x) => x.n.startsWith(line));
+      if (!hits.length && line.length >= 12) hits = names.filter((x) => x.n.length > line.length && dice(line, x.n.slice(0, line.length)) >= 0.85);
+      if (hits.length) return { n: hits.length === 1 ? hits[0].n : line, ids: [...new Set(hits.flatMap((x) => x.ids))], score: 0.95 };
     }
+    // 2. the whole quest name appears in the line
+    for (const x of names) if (x.n.length >= 6 && (` ${line} `).includes(` ${x.n} `)) return { ...x, score: 1 };
     // 3. fuzzy (OCR mistakes)
     let best = null;
     for (const x of names) {
