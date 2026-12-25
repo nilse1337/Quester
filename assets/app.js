@@ -186,16 +186,18 @@ function updateCount() {
 const isRepeat = (q) => q.flags.includes("daily") || q.flags.includes("weekly") || q.flags.includes("repeatable");
 const isEvent = (q) => q.flags.includes("event");
 
-function visibleQuests() {
+// The quests to pick from or, with wantDone, the finished ones for the "Quests done" section.
+// That section shows every finished quest: only search, area and level range narrow it down.
+function visibleQuests(wantDone = false) {
   const s = state.search.trim().toLowerCase();
   return data.quests.filter((q) => {
-    if (done.has(q.id)) return false; // listed in Settings instead
-    if (!state.showEvents && isEvent(q)) return false;
-    if (!state.showRepeat && isRepeat(q)) return false;
+    if (done.has(q.id) !== wantDone) return false;
+    if (!wantDone && !state.showEvents && isEvent(q)) return false;
+    if (!wantDone && !state.showRepeat && isRepeat(q)) return false;
     if (state.onlySelected && !selected.has(q.id)) return false;
     if (state.regions.length && !state.regions.includes(q.region)) return false;
     if (q.lv < state.lvMin || q.lv > state.lvMax) return false;
-    if (state.fitLevel && q.lv > state.level) return false;
+    if (!wantDone && state.fitLevel && q.lv > state.level) return false;
     if (s) {
       const hay = `${q.name} ${q.chain || ""} ${q.npc} ${q.end} ${q.need.map((n) => n.nm).join(" ")}`.toLowerCase();
       if (!hay.includes(s)) return false;
@@ -228,6 +230,18 @@ function questCard(q) {
       <div class="qneed" title="${esc(needSummary(q))}">${esc(needSummary(q))}</div></span>
     <span class="qside"><span class="lv ${over ? "over" : ""}" title="${over ? "Above your level" : ""}">Lv ${q.lv}</span>${questTags(q)}<span class="qbtns"><button class="donebtn" data-done="${q.id}" title="Mark as done">✔</button><button class="info" data-info="${q.id}" title="Details">ⓘ</button></span></span>
   </label>`;
+}
+
+// A finished quest: greyed out with a red DONE stamp (undo is in Settings and in the details).
+function doneCard(q) {
+  return `<div class="q isdone" data-id="${q.id}">
+    ${npcImg(q.npc)}
+    <span class="qmid"><div class="qname">${esc(q.name)}</div>
+      <div class="qnpc">${esc(q.npc || "No NPC")} · ${npcWhere(q.npc)}</div>
+      <div class="qneed" title="${esc(needSummary(q))}">${esc(needSummary(q))}</div></span>
+    <span class="qside"><span class="lv">Lv ${q.lv}</span>${questTags(q)}<button class="info" data-info="${q.id}" title="Details">ⓘ</button></span>
+    <span class="stamp">DONE</span>
+  </div>`;
 }
 
 // Groups for the current sort: [{key, title(html), quests}]
@@ -307,6 +321,24 @@ function setFold(keys, shut) {
   save();
   renderQuests();
 }
+// "Quests done" below the list, with the same groups as the list itself.
+const DONE_KEY = "@done";
+function doneSection() {
+  const list = visibleQuests(true);
+  if (!list.length) return "";
+  const head = (key, title, n, cls) => {
+    const shut = isShut(key);
+    return `<div class="qgroup ${cls} ${shut ? "shut" : ""}"><button class="gtoggle" data-fold="${esc(key)}" title="${shut ? "Expand" : "Collapse"}" aria-expanded="${!shut}"><span class="chev">▾</span><span class="gtitle">${title}</span> <span class="gcount">${n} done</span></button></div>`;
+  };
+  let html = head(DONE_KEY, "✔ Quests done", list.length, "donehead");
+  if (isShut(DONE_KEY)) return html;
+  for (const g of groupQuests(list)) {
+    const key = `${DONE_KEY}:${g.key}`;
+    html += head(key, g.title, g.quests.length, "donesub");
+    if (!isShut(key)) html += g.quests.map(doneCard).join("");
+  }
+  return html;
+}
 function renderQuests() {
   const list = visibleQuests();
   const groups = groupQuests(list);
@@ -330,8 +362,8 @@ function renderQuests() {
         html += `<div class="qgroup shut"><span class="gtoggle"><span class="gtitle">✔ ${esc(regionName(r))}</span> ${progressHtml(a)}</span></div>`;
   if (groups.length > 1)
     html = `<div class="qgroup foldall"><button class="btn ghost small" data-foldall="1">▸ Collapse all</button><button class="btn ghost small" data-foldall="0">▾ Expand all</button></div>` + html;
-  $("#qlist").innerHTML = html || `<div class="empty">No quests match these filters.</div>`;
-  $("#listInfo").textContent = `${list.length} of ${data.quests.length} quests shown${done.size ? ` · ${done.size} done (see ⚙️ Settings)` : ""}`;
+  $("#qlist").innerHTML = (html || `<div class="empty">No quests match these filters.</div>`) + doneSection();
+  $("#listInfo").textContent = `${list.length} of ${data.quests.length} quests shown${done.size ? ` · ${done.size} done (at the bottom)` : ""}`;
   updateCount();
   if ($("#settingsDlg").open) renderSettings();
 }
