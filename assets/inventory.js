@@ -59,8 +59,8 @@ export function inventory(quests, { level, job, log }) {
 }
 
 const JOB_WORDS = [
-  [/\b(?:fire\s*[\/,&]?\s*poison|f\s*\/\s*p)\b/i, "Wizard (Fire/Poison)"],
-  [/\b(?:ice\s*[\/,&]?\s*lightning|i\s*\/\s*l)\b/i, "Wizard (Ice/Lightning)"],
+  [/\b(?:fire[^a-z]{0,3}pois\w*|f\s*\/\s*p)\b/i, "Wizard (Fire/Poison)"],
+  [/\b(?:ice[^a-z]{0,3}light\w*|i\s*\/\s*l)\b/i, "Wizard (Ice/Lightning)"],
   ...Object.keys(JOBS).filter((j) => !j.includes("(")).map((j) => [new RegExp(`\\b${j}\\b`, "i"), j]),
 ];
 const LEVEL = /\b(?:lv|lvl|level)\b\s*[.:]?\s*(\d{1,3})\b/i;

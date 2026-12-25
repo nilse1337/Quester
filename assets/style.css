@@ -436,6 +436,11 @@ label.pf-row:has(input) { cursor: pointer; }
 .pf-foot { position: sticky; bottom: -18px; z-index: 2; margin: 12px -20px -18px; padding: 12px 20px; background: var(--panel); border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .pf-result { margin: 12px 0; }
 .pf-reset { margin-left: 8px; }
+.pf-ask { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+.pf-ask > div { width: 100%; }
+.pf-ask > div .btn { float: right; }
+.pf-ask > .btn { text-align: left; white-space: normal; }
+.pf-ask small { display: block; color: var(--muted); font-weight: 600; }
 .pf-ticked { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; max-height: 96px; overflow: auto; }
 .pf-ticked .btn { border-color: var(--accent); color: var(--accent2); }
 

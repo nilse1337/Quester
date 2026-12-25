@@ -1,5 +1,7 @@
 // Reading text from the game: shared by "Scan game" (scan.js) and "Sync quests" (profile.js).
 // OCR is done by Tesseract.js in the browser; no picture leaves the device.
+import { findLevel, findQuestList, flattenRows } from "./gameui.js";
+import { readCharacter } from "./inventory.js";
 
 const TESSERACT = "https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js";
 
@@ -26,35 +28,124 @@ export function getReader(onLoading) {
   return reader;
 }
 
-// Take the (cropped) picture, scale small text up and make it dark-on-light.
+const canvas = (w, h) => Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
+const pen = (cv) => cv.getContext("2d", { willReadFrequently: true });
+
+// Cut a box out of the picture and scale it.
+function cut(src, b, scale) {
+  const cv = canvas(b.w * scale, b.h * scale);
+  pen(cv).drawImage(src, b.x, b.y, b.w, b.h, 0, 0, cv.width, cv.height);
+  return cv;
+}
+function flat(cv) {
+  const img = pen(cv).getImageData(0, 0, cv.width, cv.height);
+  flattenRows(img);
+  pen(cv).putImageData(img, 0, 0);
+  return cv;
+}
+// The digits of the level: white on orange -> black on white, with room around them.
+function digits(src, tiles) {
+  const s = 64 / tiles[0].h, pad = 30;
+  const cv = canvas(tiles.reduce((n, t) => n + t.w * s + 12, pad * 2), 64 + pad * 2);
+  const g = pen(cv);
+  g.fillStyle = "#fff";
+  g.fillRect(0, 0, cv.width, cv.height);
+  let x = pad;
+  for (const t of tiles) {
+    const c = cut(src, t, s), img = pen(c).getImageData(0, 0, c.width, c.height), d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      // Blue is low in orange and high in white; the corners outside the tile are dark.
+      const v = d[i] < 150 ? 255 : 255 - d[i + 2];
+      d[i] = d[i + 1] = d[i + 2] = v;
+    }
+    pen(c).putImageData(img, 0, 0);
+    g.drawImage(c, x, pad);
+    x += c.width + 12;
+  }
+  return cv;
+}
+// The whole picture: scale small text up and make it dark-on-light.
+function whole(src) {
+  const cv = cut(src, { x: 0, y: 0, w: src.width, h: src.height }, src.width < 1400 ? 2 : 1);
+  const img = pen(cv).getImageData(0, 0, cv.width, cv.height), d = img.data;
+  let sum = 0;
+  for (let i = 0; i < d.length; i += 4) sum += d[i] = d[i + 1] = d[i + 2] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  if (sum / (d.length / 4) < 128) for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = 255 - d[i];
+  pen(cv).putImageData(img, 0, 0);
+  return cv;
+}
+function signature(cvs) {
+  let sig = 0;
+  for (const cv of cvs) {
+    const d = pen(cv).getImageData(0, 0, cv.width, cv.height).data;
+    // Rounded, so the noise of a shared video does not count as a change.
+    for (let i = 0; i < d.length; i += 148) sig = (sig * 31 + (d[i] >> 6)) | 0;
+  }
+  return sig;
+}
+
+// Take the (cropped) picture and cut out the parts to read: the list in the quest window and
+// the level and job in the bar at the bottom. Without a quest window the whole picture is read.
 // source: a video, image or bitmap of vw × vh; crop: {x,y,w,h} as fractions, or null.
 export function prepare(source, vw, vh, crop) {
   if (!vw || !vh) return null;
   const c = crop || { x: 0, y: 0, w: 1, h: 1 };
-  const sx = Math.round(c.x * vw), sy = Math.round(c.y * vh), sw = Math.max(1, Math.round(c.w * vw)), sh = Math.max(1, Math.round(c.h * vh));
-  const scale = sw < 1400 ? 2 : 1;
-  const cv = document.createElement("canvas");
-  cv.width = sw * scale;
-  cv.height = sh * scale;
-  const g = cv.getContext("2d", { willReadFrequently: true });
-  g.imageSmoothingEnabled = true;
-  g.drawImage(source, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
-  const img = g.getImageData(0, 0, cv.width, cv.height);
-  const d = img.data;
-  let sum = 0;
-  for (let i = 0; i < d.length; i += 4) {
-    const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-    d[i] = d[i + 1] = d[i + 2] = y;
-    sum += y;
+  const src = cut(source, { x: Math.round(c.x * vw), y: Math.round(c.y * vh), w: Math.max(1, Math.round(c.w * vw)), h: Math.max(1, Math.round(c.h * vh)) }, 1);
+  const img = pen(src).getImageData(0, 0, src.width, src.height);
+  const list = findQuestList(img), level = findLevel(img);
+  const pic = { tab: list?.tab || null, list: null, all: null, level: null, job: null };
+  if (list) pic.list = flat(cut(src, list, Math.min(4, Math.max(1, 1000 / list.w))));
+  else pic.all = whole(src);
+  if (level) {
+    pic.level = digits(src, level.tiles);
+    pic.job = flat(cut(src, level.job, 56 / level.job.h));
   }
-  const invert = sum / (d.length / 4) < 128; // dark windows: make text dark on light
-  let sig = 0;
-  for (let i = 0; i < d.length; i += 4) {
-    if (invert) d[i] = d[i + 1] = d[i + 2] = 255 - d[i];
-    if (i % 4096 === 0) sig = (sig * 31 + d[i]) | 0;
+  pic.sig = signature([pic.list, pic.all, pic.level, pic.job].filter(Boolean));
+  return pic;
+}
+
+// Text lines, cut where there is a wide gap: windows next to each other are not one line.
+function segments(blocks) {
+  const out = [];
+  for (const b of blocks || [])
+    for (const p of b.paragraphs)
+      for (const l of p.lines) {
+        let cur = [], end = null;
+        for (const w of l.words) {
+          if (end !== null && w.bbox.x0 - end > (w.bbox.y1 - w.bbox.y0) * 1.5) {
+            out.push(cur.join(" "));
+            cur = [];
+          }
+          cur.push(w.text);
+          end = w.bbox.x1;
+        }
+        out.push(cur.join(" "));
+      }
+  return out;
+}
+
+// Read a picture made by prepare(): {tab, lines: possible quest names, job, level}.
+export async function readPicture(pic, onLoading) {
+  const w = await getReader(onLoading);
+  const text = async (cv, mode, only = "") => {
+    await w.setParameters({ tessedit_pageseg_mode: mode, tessedit_char_whitelist: only });
+    return (await w.recognize(cv, {}, { text: true, blocks: true })).data;
+  };
+  const out = { tab: pic.tab, lines: [], job: null, level: null };
+  if (pic.list) out.lines = (await text(pic.list, "6")).text.split(/\r?\n/);
+  else {
+    const all = await text(pic.all, "3");
+    out.lines = segments(all.blocks);
+    const char = readCharacter(all.text);
+    out.job = char.job;
+    if (!pic.level) out.level = char.level; // the digits in the bar are often misread this way
   }
-  g.putImageData(img, 0, 0);
-  return { canvas: cv, sig };
+  if (pic.level) {
+    const n = Number((await text(pic.level, "7", "0123456789")).text.replace(/\D/g, ""));
+    if (n >= 1 && n <= 200) out.level = n;
+    out.job = readCharacter((await text(pic.job, "7")).text).job || out.job;
+  }
+  return out;
 }
 
 // Drag a box over the preview to read only that part; a click clears it.
