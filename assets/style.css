@@ -409,20 +409,6 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .acct-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; padding: 10px; display: flex; flex-direction: column; gap: 6px; width: 230px; box-shadow: 0 10px 30px #000a; }
 @media (max-width: 860px) { .btn.discord { font-size: 0; gap: 0; padding: 6px 8px; } .acct-me span { display: none; } }
 
-/* group headers: a full-width row with a light line under it */
-.qgroup:not(.foldall) {
-  margin: 4px 0 0; padding: 10px 6px 9px; border-bottom: 1px solid #3a4560;
-  font-size: 16px;
-}
-.qgroup:not(.foldall):not(.shut) { margin-bottom: 4px; border-bottom-color: color-mix(in srgb, var(--accent) 45%, #3a4560); }
-.qgroup .gtoggle { flex: 1; min-width: 0; padding: 4px 6px; }
-.qgroup .gtitle { color: #c9d1e2; font-size: 16px; }
-.qgroup .gtoggle:hover .gtitle { color: var(--accent2); }
-.gcount { font-family: Nunito, system-ui, sans-serif; font-size: 12px; font-weight: 700; color: #a3adc2; background: var(--panel2); border: 1px solid var(--line2); border-radius: 999px; padding: 1px 8px; }
-.qgroup .chev { font-size: 13px; }
-.qgroup .btn.ghost { color: #a3adc2; }
-.qgroup.foldall { margin-bottom: 2px; }
-
 /* my profile: sync quests */
 #profileDlg.wide { max-width: 760px; }
 .pf-name { display: flex; align-items: center; gap: 8px; }
@@ -450,3 +436,17 @@ label.pf-row:has(input) { cursor: pointer; }
 .pf-result { margin: 12px 0; }
 .pf-ticked { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; max-height: 96px; overflow: auto; }
 .pf-ticked .btn { border-color: var(--accent); color: var(--accent2); }
+
+/* group headers: a full-width row with a light line under it */
+.qgroup:not(.foldall) {
+  margin: 4px 0 0; padding: 10px 6px 9px; border-bottom: 1px solid #3a4560;
+  font-size: 16px;
+}
+.qgroup:not(.foldall):not(.shut) { margin-bottom: 4px; border-bottom-color: color-mix(in srgb, var(--accent) 45%, #3a4560); }
+.qgroup .gtoggle { flex: 1; min-width: 0; padding: 4px 6px; }
+.qgroup .gtitle { color: #c9d1e2; font-size: 16px; }
+.qgroup .gtoggle:hover .gtitle { color: var(--accent2); }
+.gcount { font-family: Nunito, system-ui, sans-serif; font-size: 12px; font-weight: 700; color: #a3adc2; background: var(--panel2); border: 1px solid var(--line2); border-radius: 999px; padding: 1px 8px; }
+.qgroup .chev { font-size: 13px; }
+.qgroup .btn.ghost { color: #a3adc2; }
+.qgroup.foldall { margin-bottom: 2px; }
