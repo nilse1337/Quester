@@ -26,6 +26,7 @@
     </nav>
     <div class="hdr-right">
       <label class="field mylv" title="Your character level. Used by the level filter, the map helper and the route.">My level <input id="myLevel" type="number" min="1" max="200" value="1"></label>
+      <button class="btn primary" id="startBtn" title="Mark the quests you have already finished" hidden>Get started!</button>
       <span class="sel-count" id="selCount">0 selected</span>
       <button class="btn" id="settingsBtn" title="Settings: see your done quests and undo them" aria-label="Settings">⚙️</button>
     </div>
@@ -188,6 +189,22 @@
     <div class="setlist" id="setList"></div>
   </dialog>
   <dialog id="profileDlg" class="panel"></dialog>
+  <dialog id="welcomeDlg" class="panel" aria-labelledby="welcomeTitle">
+    <button class="btn ghost wclose" data-welcome="close" title="Just look around (Esc)" aria-label="Close and just look around">✕</button>
+    <div class="wbrand"><span class="logo">📜</span><b class="pxbrand">quester<i>.</i></b></div>
+    <h2 id="welcomeTitle"><small>MapleStory Classic World</small>Quest Planner</h2>
+    <ol class="wsteps">
+      <li><i>1</i><b>Sync your quest log</b></li>
+      <li><i>2</i><b>See what is still open</b></li>
+      <li><i>3</i><b>Get the fastest route</b></li>
+    </ol>
+    <button class="btn primary wgo" data-welcome="login" autofocus>Log in with Discord and start →</button>
+    <div class="wbtns">
+      <button class="btn" data-welcome="local">📋 Start without logging in</button>
+      <button class="btn" data-welcome="close">👀 Just look around</button>
+    </div>
+    <div class="wnote">With Discord your quests are saved for good, on every device. Synced before? Log in and everything is there.</div>
+  </dialog>
   <dialog id="mapDlg" class="panel"></dialog>
   <div class="maptip" id="maptip" hidden></div>
   <div class="toast" id="doneToast" role="status" hidden><span id="doneToastText"></span><button class="btn small" id="doneToastUndo">↺ Undo</button></div>

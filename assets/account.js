@@ -82,6 +82,8 @@ export function initAccount(ctx) {
   // Save right now; resolves to true when the Discord account has it.
   ctx.saveToAccount = push;
   ctx.accountUser = () => auth?.user || null;
+  ctx.loggedIn = () => !!auth;
+  ctx.login = () => (location.href = `${AUTH_URL}/login?return=${encodeURIComponent(location.origin + location.pathname)}`);
   // Called by the app after every local change.
   ctx.onSaved = () => {
     if (!auth || ctx.applying) return;
@@ -114,6 +116,8 @@ export function initAccount(ctx) {
         busy = false;
         await push();
         status = r.data ? "Synced with your other devices" : "Saved to your account";
+        if (fresh) ctx.onLoggedIn?.();
+        fresh = false;
       } else if (me.updated > (auth.base || 0) && at === rev) {
         const r = await api("/data");
         if (at !== rev) return; // changed here in the meantime: that gets saved instead
@@ -148,7 +152,7 @@ export function initAccount(ctx) {
   }
   box.addEventListener("click", async (e) => {
     const a = e.target.closest("[data-acct]")?.dataset.acct;
-    if (a === "login") location.href = `${AUTH_URL}/login?return=${encodeURIComponent(location.origin + location.pathname)}`;
+    if (a === "login") ctx.login();
     if (a === "menu") (menu = !menu), render();
     if (a === "profile") {
       menu = false;
