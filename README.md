@@ -6,6 +6,7 @@ Quest planner for **MapleStory Classic World**. Tick the quests you still want t
 - **Supplies** – every item and monster the selected quests need, added up, with drop rates and the best maps.
 - **Where am I?** – enter your current map to see which monsters there are wanted by quests, and quests you can accept and finish without coming back.
 - **Scan game** – share your MapleStory window; Quester reads the quest names from your quest log (OCR with [Tesseract.js](https://tesseract.projectnaptha.com/), in the browser) and records them so you can add them to the route.
+- **Sync quests** – already playing? Open your Discord name → **My Profile** → **Sync quests**, enter your level and job and tick what is in your quest log (by hand, from screenshots or by sharing the game window). Every other quest up to your level is marked as done; quests above your level, quests that follow one in your log, daily/weekly/event quests and quests for other jobs are not.
 - **Map cards** – hover any map name for its picture, the way there from the nearest town and the NPCs along the way.
 
 Tick several quests and press **Mark done** in the bottom bar to finish them all at once. Done quests leave the list; undo them one by one under ⚙️ **Settings**.
@@ -30,7 +31,7 @@ The GitHub Action in `.github/workflows/update-and-deploy.yml` runs the script e
 
 ## Discord login
 
-Logging in with Discord keeps your selected quests, done quests, done route steps, scanned quests and level in sync between devices. Without logging in, everything is still saved in the browser.
+Logging in with Discord keeps your selected quests, done quests, done route steps, scanned quests, level, job and quest log in sync between devices. Without logging in, everything is still saved in the browser.
 
 It runs on a small Cloudflare Worker in `worker/` (the same idea as on damagecheck.it): Discord OAuth plus Workers KV storage. `.github/workflows/deploy-worker.yml` deploys it whenever `worker/` changes, and it creates the KV namespace the first time.
 
@@ -51,6 +52,7 @@ node scripts/build-data.mjs           # fetch fresh data (about 3 minutes)
 node scripts/fetch-images.mjs         # map pictures and monster sprites into img/
 node scripts/test-planner.mjs         # sanity checks for the route planner
 node scripts/test-ocr-match.mjs       # checks for the quest-name matcher of the game scan
+node scripts/test-inventory.mjs       # checks for Sync quests
 python3 -m http.server 8765           # then open http://localhost:8765
 cd worker && npx wrangler dev --port 8787   # login worker; in the browser console:
                                             # localStorage.setItem("quester.authUrl", "http://localhost:8787")

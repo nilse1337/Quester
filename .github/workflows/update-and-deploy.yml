@@ -45,6 +45,7 @@ jobs:
         run: |
           node scripts/test-planner.mjs
           node scripts/test-ocr-match.mjs
+          node scripts/test-inventory.mjs
 
       - name: Commit new data
         if: steps.data.outcome == 'success'

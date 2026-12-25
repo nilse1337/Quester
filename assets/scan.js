@@ -1,8 +1,8 @@
 // Screen-share scan: read quest names from the shared game window with OCR
 // (Tesseract.js, runs in the browser) and record them in the order they show up.
 import { createMatcher } from "./ocr-match.js";
+import { cropBox, getReader, prepare } from "./capture.js";
 
-const TESSERACT = "https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js";
 const AUTO_MS = 2500;
 
 export function initScan(ctx) {
@@ -11,8 +11,7 @@ export function initScan(ctx) {
   const panel = $("#scanPanel"), video = $("#scanVideo"), stage = $("#scanStage"), cropEl = $("#scanCrop");
   const status = (t) => ($("#scanStatus").innerHTML = t);
 
-  let stream = null, worker = null, busy = false, auto = false, timer = null, lastSig = null;
-  let crop = null; // {x,y,w,h} as fractions of the video
+  let stream = null, busy = false, auto = false, timer = null, lastSig = null;
   state.scanned = (state.scanned || []).filter((id) => P.qById.has(id));
 
   // ---- panel ----
@@ -57,92 +56,18 @@ export function initScan(ctx) {
     status("Stopped sharing.");
   };
 
-  // ---- crop box ----
-  let drag = null;
-  stage.addEventListener("pointerdown", (e) => {
-    if (!stream) return;
-    const r = video.getBoundingClientRect();
-    drag = { x0: (e.clientX - r.left) / r.width, y0: (e.clientY - r.top) / r.height, r };
-    stage.setPointerCapture(e.pointerId);
-  });
-  stage.addEventListener("pointermove", (e) => {
-    if (!drag) return;
-    const { r, x0, y0 } = drag;
-    const x1 = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
-    const y1 = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
-    crop = { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) };
-    showCrop();
-  });
-  stage.addEventListener("pointerup", () => {
-    drag = null;
-    if (crop && (crop.w < 0.03 || crop.h < 0.02)) crop = null; // a click clears the box
-    showCrop();
-    lastSig = null;
-  });
-  function showCrop() {
-    cropEl.hidden = !crop;
-    if (!crop) return;
-    Object.assign(cropEl.style, { left: `${crop.x * 100}%`, top: `${crop.y * 100}%`, width: `${crop.w * 100}%`, height: `${crop.h * 100}%` });
-  }
+  const crop = cropBox({ stage, video, box: cropEl, active: () => stream, onChange: () => (lastSig = null) });
 
   // ---- OCR ----
-  function loadScript(src) {
-    return new Promise((res, rej) => {
-      const s = document.createElement("script");
-      s.src = src;
-      s.onload = res;
-      s.onerror = () => rej(new Error("could not load the text reader"));
-      document.head.append(s);
-    });
-  }
-  async function getWorker() {
-    if (worker) return worker;
-    status("Loading the text reader (first time only, about 5 MB)…");
-    if (!window.Tesseract) await loadScript(TESSERACT);
-    worker = await window.Tesseract.createWorker("eng");
-    return worker;
-  }
-
-  // Grab the (cropped) frame, scale small text up and make it dark-on-light.
-  function grab() {
-    const vw = video.videoWidth, vh = video.videoHeight;
-    if (!vw) return null;
-    const c = crop || { x: 0, y: 0, w: 1, h: 1 };
-    const sx = Math.round(c.x * vw), sy = Math.round(c.y * vh), sw = Math.max(1, Math.round(c.w * vw)), sh = Math.max(1, Math.round(c.h * vh));
-    const scale = sw < 1400 ? 2 : 1;
-    const cv = document.createElement("canvas");
-    cv.width = sw * scale;
-    cv.height = sh * scale;
-    const g = cv.getContext("2d", { willReadFrequently: true });
-    g.imageSmoothingEnabled = true;
-    g.drawImage(video, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
-    const img = g.getImageData(0, 0, cv.width, cv.height);
-    const d = img.data;
-    let sum = 0;
-    for (let i = 0; i < d.length; i += 4) {
-      const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-      d[i] = d[i + 1] = d[i + 2] = y;
-      sum += y;
-    }
-    const invert = sum / (d.length / 4) < 128; // dark windows: make text dark on light
-    let sig = 0;
-    for (let i = 0; i < d.length; i += 4) {
-      if (invert) d[i] = d[i + 1] = d[i + 2] = 255 - d[i];
-      if (i % 4096 === 0) sig = (sig * 31 + d[i]) | 0;
-    }
-    g.putImageData(img, 0, 0);
-    return { canvas: cv, sig };
-  }
-
   async function scanOnce(manual) {
     if (busy || !stream) return;
-    const f = grab();
+    const f = prepare(video, video.videoWidth, video.videoHeight, crop.get());
     if (!f) return;
     if (!manual && f.sig === lastSig) return; // nothing changed on screen
     lastSig = f.sig;
     busy = true;
     try {
-      const w = await getWorker();
+      const w = await getReader(() => status("Loading the text reader (first time only, about 5 MB)…"));
       status("Reading…");
       const { data: res } = await w.recognize(f.canvas);
       const found = matcher.matchText(res.text);

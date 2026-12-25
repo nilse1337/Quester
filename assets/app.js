@@ -4,6 +4,7 @@ import { initMapView } from "./mapview.js";
 import { initAccount } from "./account.js";
 import { initHere } from "./here.js";
 import { initScan } from "./scan.js";
+import { initProfile } from "./profile.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -35,6 +36,7 @@ const state = Object.assign(
     hereRepeat: false,
     scanned: [],
     done: [],
+    profile: null, // {job, log: quest ids in the quest log, syncedAt, at} (see profile.js)
   },
   JSON.parse(localStorage.getItem(STORE) || "{}")
 );
@@ -46,7 +48,7 @@ const save = () => {
   ctxRef?.onSaved?.();
 };
 // What is kept in sync between devices when logged in (see account.js).
-const syncData = () => ({ selected: [...selected], done: [...done], stepsDone: [...stepsDone], scanned: state.scanned || [], level: state.level });
+const syncData = () => ({ selected: [...selected], done: [...done], stepsDone: [...stepsDone], scanned: state.scanned || [], level: state.level, profile: state.profile });
 function applySynced(d) {
   const fill = (set, list) => {
     set.clear();
@@ -57,6 +59,7 @@ function applySynced(d) {
   fill(stepsDone, d.stepsDone);
   state.scanned = (d.scanned || []).filter((id) => P.qById.has(id));
   if (d.level) state.level = d.level;
+  if (d.profile) state.profile = d.profile;
   ctxRef.applying = true;
   save();
   ctxRef.applying = false;
@@ -65,6 +68,7 @@ function applySynced(d) {
   ctxRef.onDoneChanged?.();
   selectionChanged();
   if (location.hash.startsWith("#route")) renderRoute();
+  ctxRef.onProfileChanged?.();
 }
 
 let data, P, regionName;
@@ -464,6 +468,14 @@ function show(hash) {
   window.scrollTo({ top: 0 });
 }
 
+function setLevel(v) {
+  state.level = Math.min(200, Math.max(1, Math.floor(Number(v)) || 1));
+  $("#myLevel").value = state.level;
+  save();
+  routeDirty = true;
+  selectionChanged();
+}
+
 // Called when something outside the quest page changed the selection.
 function selectionChanged() {
   renderQuests();
@@ -483,7 +495,7 @@ async function boot() {
   for (const id of [...done]) if (!P.qById.has(id)) done.delete(id);
 
   const ctx = {
-    data, P, state, selected, done, save, setSel, setDone, selectionChanged, esc, fmt, $,
+    data, P, state, selected, done, save, setSel, setDone, setLevel, selectionChanged, esc, fmt, $,
     npcImg, mobIcon, itemIcon, mapLink, mapAttrs, mapName, minimap, mapImgErr, regionName, isEvent, isRepeat, questTags,
     showQuest: questDialog,
   };
@@ -493,6 +505,7 @@ async function boot() {
   initMapTip(ctx);
   here = initHere(ctx);
   scan = initScan(ctx);
+  initProfile(ctx);
   initAccount(ctx);
 
   // Filters
@@ -662,15 +675,7 @@ async function boot() {
     }
   });
 
-  $("#myLevel").addEventListener("change", (e) => {
-    state.level = Math.min(200, Math.max(1, Number(e.target.value) || 1));
-    e.target.value = state.level;
-    save();
-    routeDirty = true;
-    renderQuests();
-    if (location.hash.startsWith("#route")) renderRoute();
-    if (location.hash.startsWith("#here")) here.render();
-  });
+  $("#myLevel").addEventListener("change", (e) => setLevel(e.target.value));
   const routeOpt = (id, key) =>
     $(id).addEventListener("change", (e) => {
       state[key] = e.target.value;

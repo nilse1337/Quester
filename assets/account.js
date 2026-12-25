@@ -1,5 +1,5 @@
 // "Log in with Discord": keeps your selection, done quests, done route steps, scanned
-// quests and level in sync between devices, through the worker in worker/.
+// quests, level and profile (job, quest log) in sync between devices, through the worker in worker/.
 
 // The login worker (worker/, deployed by .github/workflows/deploy-worker.yml).
 // For testing another worker: localStorage.setItem("quester.authUrl", "http://localhost:8787")
@@ -9,7 +9,8 @@ const POLL_MS = 60_000;
 
 export function initAccount(ctx) {
   const { $, esc } = ctx;
-  let auth = JSON.parse(localStorage.getItem(TOKEN) || "null"); // {token, user, base}
+  let auth = JSON.parse(localStorage.getItem(TOKEN) || "null"); // {token, user, base, dirty: has changes the account does not have yet}
+  let rev = 0; // counts local changes
   let pushT = null, busy = false, status = "";
   const keep = () => (auth ? localStorage.setItem(TOKEN, JSON.stringify(auth)) : localStorage.removeItem(TOKEN));
 
@@ -50,19 +51,24 @@ export function initAccount(ctx) {
       stepsDone: uniq(local.stepsDone, remote.stepsDone).slice(-2000),
       scanned: uniq(remote.scanned, local.scanned),
       level: Math.max(local.level || 1, remote.level || 1),
+      profile: (local.profile?.at || 0) > (remote.profile?.at || 0) ? local.profile : remote.profile || local.profile || null,
     };
   }
 
   async function push() {
-    if (!auth) return;
+    if (!auth) return false;
     clearTimeout(pushT);
     pushT = null;
     busy = true;
+    const at = rev;
+    let ok = false;
     try {
       const r = await api("/data", "PUT", { data: ctx.syncData() });
       if (r.ok) {
         auth.base = r.updated;
+        if (at === rev) auth.dirty = false;
         keep();
+        ok = true;
         status = "Saved";
       } else status = "Could not save";
     } catch (e) {
@@ -71,11 +77,18 @@ export function initAccount(ctx) {
       busy = false;
       render();
     }
+    return ok;
   }
+  // Save right now; resolves to true when the Discord account has it.
+  ctx.saveToAccount = push;
+  ctx.accountUser = () => auth?.user || null;
   // Called by the app after every local change.
   ctx.onSaved = () => {
     if (!auth || ctx.applying) return;
     clearTimeout(pushT);
+    rev++;
+    auth.dirty = true;
+    keep();
     status = "Saving…";
     render();
     pushT = setTimeout(push, 1500);
@@ -83,7 +96,13 @@ export function initAccount(ctx) {
 
   async function pull(first) {
     if (!auth || busy) return;
+    // An earlier save failed or the page was closed too soon: send it now.
+    if (!first && auth.dirty && !pushT) {
+      await push();
+      if (!auth || auth.dirty) return;
+    }
     busy = true;
+    const at = rev;
     try {
       const me = await api("/me");
       auth.user = me.user;
@@ -95,8 +114,9 @@ export function initAccount(ctx) {
         busy = false;
         await push();
         status = r.data ? "Synced with your other devices" : "Saved to your account";
-      } else if (me.updated && me.updated !== auth.base && !pushT) {
+      } else if (me.updated > (auth.base || 0) && at === rev) {
         const r = await api("/data");
+        if (at !== rev) return; // changed here in the meantime: that gets saved instead
         if (r.data) ctx.applySynced(r.data);
         auth.base = r.updated;
         keep();
@@ -123,12 +143,18 @@ export function initAccount(ctx) {
     const u = auth.user || { name: "…" };
     box.innerHTML = `<button class="btn acct-me" data-acct="menu" title="${esc(status || "Logged in")}">${u.avatar ? `<img alt="" src="${esc(u.avatar)}">` : DISCORD_ICON}<span>${esc(u.name)}</span>${pushT || busy ? `<i class="dot busy"></i>` : `<i class="dot"></i>`}</button>
       ${menu ? `<div class="acct-menu panel"><div class="muted small">${esc(status || "Your quests are saved to your Discord account.")}</div>
+        <button class="btn small primary" data-acct="profile">👤 My Profile</button>
         <button class="btn small" data-acct="sync">🔄 Sync now</button><button class="btn small ghost" data-acct="logout">Log out</button></div>` : ""}`;
   }
   box.addEventListener("click", async (e) => {
     const a = e.target.closest("[data-acct]")?.dataset.acct;
     if (a === "login") location.href = `${AUTH_URL}/login?return=${encodeURIComponent(location.origin + location.pathname)}`;
     if (a === "menu") (menu = !menu), render();
+    if (a === "profile") {
+      menu = false;
+      render();
+      ctx.openProfile();
+    }
     if (a === "sync") {
       menu = false;
       await push();
