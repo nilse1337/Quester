@@ -264,6 +264,36 @@ function groupQuests(list) {
   });
 }
 
+// Completed / total quests per area. Search and level filters don't change this;
+// events and daily/weekly quests only count while their filter shows them.
+function areaProgress() {
+  const areas = new Map();
+  for (const q of data.quests) {
+    if ((!state.showEvents && isEvent(q)) || (!state.showRepeat && isRepeat(q))) continue;
+    if (!areas.has(q.region)) areas.set(q.region, { done: 0, total: 0 });
+    const a = areas.get(q.region);
+    a.total++;
+    if (done.has(q.id)) a.done++;
+  }
+  return areas;
+}
+function progressHtml({ done: n, total }) {
+  const pct = (n / total) * 100;
+  return `<span class="gprog ${n === total ? "full" : ""}" title="${n} of ${total} quests in this area completed"><span class="gbar"><i style="width:${pct.toFixed(1)}%"></i></span><b>${n}/${total}</b> completed</span>`;
+}
+
+// The area filter shows the same progress, so it is visible in every sort order.
+function renderRegionChips(progress) {
+  const regions = REGION_ORDER.filter((r) => data.quests.some((q) => q.region === r));
+  $("#regionChips").innerHTML = regions
+    .map((r) => {
+      const a = progress.get(r);
+      const count = a ? ` <b class="chipcount ${a.done === a.total ? "full" : ""}">${a.done}/${a.total}</b>` : "";
+      return `<span class="chip ${state.regions.includes(r) ? "on" : ""}" data-region="${r}"${a ? ` title="${a.done} of ${a.total} quests completed"` : ""}>${esc(regionName(r))}${count}</span>`;
+    })
+    .join("");
+}
+
 let lastGroups = new Map();
 // Groups start collapsed; opened groups are remembered per sort mode, e.g. "region:VictoriaIsland".
 const expanded = new Set(state.expanded || []);
@@ -281,14 +311,23 @@ function renderQuests() {
   const list = visibleQuests();
   const groups = groupQuests(list);
   lastGroups = new Map(groups.map((g) => [g.key, g.quests.map((q) => q.id)]));
+  const byArea = !["name", "npc"].includes(state.sortBy);
+  const allProgress = areaProgress();
+  const progress = byArea ? allProgress : new Map();
+  renderRegionChips(allProgress);
   let html = "";
   for (const g of groups) {
     const n = g.quests.filter((q) => selected.has(q.id)).length;
     const shut = isShut(g.key);
-    html += `<div class="qgroup ${shut ? "shut" : ""}"><button class="gtoggle" data-fold="${esc(g.key)}" title="${shut ? "Expand" : "Collapse"}" aria-expanded="${!shut}"><span class="chev">▾</span><span class="gtitle">${g.title}</span> <span class="gcount">${n}/${g.quests.length}</span></button>
+    html += `<div class="qgroup ${shut ? "shut" : ""}"><button class="gtoggle" data-fold="${esc(g.key)}" title="${shut ? "Expand" : "Collapse"}" aria-expanded="${!shut}"><span class="chev">▾</span><span class="gtitle">${g.title}</span> ${progress.has(g.key) ? progressHtml(progress.get(g.key)) : ""}<span class="gcount" title="${n} of ${g.quests.length} shown quests selected">${n}/${g.quests.length} selected</span></button>
       <button class="btn ghost small" data-grp="${esc(g.key)}" data-v="1">select all</button><button class="btn ghost small" data-grp="${esc(g.key)}" data-v="0">none</button></div>`;
     if (!shut) html += g.quests.map(questCard).join("");
   }
+  // Finished areas have no quests left to list, but keep their header.
+  if (!state.search.trim() && !state.onlySelected)
+    for (const [r, a] of progress)
+      if (a.done === a.total && (!state.regions.length || state.regions.includes(r)))
+        html += `<div class="qgroup shut"><span class="gtoggle"><span class="gtitle">✔ ${esc(regionName(r))}</span> ${progressHtml(a)}</span></div>`;
   if (groups.length > 1)
     html = `<div class="qgroup foldall"><button class="btn ghost small" data-foldall="1">▸ Collapse all</button><button class="btn ghost small" data-foldall="0">▾ Expand all</button></div>` + html;
   $("#qlist").innerHTML = html || `<div class="empty">No quests match these filters.</div>`;
@@ -509,8 +548,6 @@ async function boot() {
   initAccount(ctx);
 
   // Filters
-  const regions = REGION_ORDER.filter((r) => data.quests.some((q) => q.region === r));
-  $("#regionChips").innerHTML = regions.map((r) => `<span class="chip ${state.regions.includes(r) ? "on" : ""}" data-region="${r}">${esc(regionName(r))}</span>`).join("");
   $("#search").value = state.search;
   $("#lvMin").value = state.lvMin;
   $("#lvMax").value = state.lvMax;
@@ -566,7 +603,6 @@ async function boot() {
     const r = e.target.closest("[data-region]")?.dataset.region;
     if (!r) return;
     state.regions = state.regions.includes(r) ? state.regions.filter((x) => x !== r) : [...state.regions, r];
-    e.target.classList.toggle("on");
     save();
     renderQuests();
   });
