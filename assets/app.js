@@ -105,12 +105,13 @@ const mapImgErr = (id, gone) => `if(this.dataset.f){${gone}}else{this.dataset.f=
 // ---- selection ---------------------------------------------------------------
 let routeDirty = true;
 function setSel(ids, on) {
-  for (const id of ids) on ? selected.add(id) : selected.delete(id);
+  // "Select all" lists can hold done quests; those stay out of the selection.
+  for (const id of ids) on && !done.has(id) ? selected.add(id) : selected.delete(id);
   save();
   routeDirty = true;
   updateCount();
 }
-// Done quests leave the selection and move to the collapsed "Done" list.
+// Done quests leave the selection and move to the "Done quests" list in Settings.
 function setDone(ids, on) {
   for (const id of ids) {
     if (on) {
@@ -122,6 +123,25 @@ function setDone(ids, on) {
   routeDirty = true;
   updateCount();
   ctxRef?.onDoneChanged?.();
+}
+// Mark the whole selection as done, with a short chance to take it back.
+let toastTimer;
+function markSelectionDone() {
+  const ids = [...selected];
+  if (!ids.length) return;
+  setDone(ids, true);
+  selectionChanged();
+  $("#doneToastText").textContent = `✔ ${ids.length} quest${ids.length === 1 ? "" : "s"} marked as done`;
+  $("#doneToast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ($("#doneToast").hidden = true), 10000);
+  $("#doneToastUndo").onclick = () => {
+    clearTimeout(toastTimer);
+    $("#doneToast").hidden = true;
+    setDone(ids, false);
+    setSel(ids, true);
+    selectionChanged();
+  };
 }
 let ctxRef = null;
 
@@ -154,6 +174,7 @@ function updateCount() {
   $("#planCount").textContent = n ? `(${n})` : "";
   $("#nextbar").classList.toggle("on", n > 0);
   $("#undoCount").textContent = n;
+  $("#doneCount").textContent = n;
   $("#nextInfo").innerHTML = n ? `<span class="rwline">${rewardLine(rewardTotals([...selected]))}</span>` : "";
 }
 
@@ -164,9 +185,10 @@ const isEvent = (q) => q.flags.includes("event");
 function visibleQuests() {
   const s = state.search.trim().toLowerCase();
   return data.quests.filter((q) => {
+    if (done.has(q.id)) return false; // listed in Settings instead
     if (!state.showEvents && isEvent(q)) return false;
     if (!state.showRepeat && isRepeat(q)) return false;
-    if (state.onlySelected && !selected.has(q.id) && !done.has(q.id)) return false;
+    if (state.onlySelected && !selected.has(q.id)) return false;
     if (state.regions.length && !state.regions.includes(q.region)) return false;
     if (q.lv < state.lvMin || q.lv > state.lvMax) return false;
     if (state.fitLevel && q.lv > state.level) return false;
@@ -192,13 +214,6 @@ function questTags(q) {
 }
 
 function questCard(q) {
-  if (done.has(q.id))
-    return `<div class="q isdone" data-id="${q.id}">
-    <span class="donemark">✔</span>
-    ${npcImg(q.npc)}
-    <span class="qmid"><div class="qname">${esc(q.name)}</div><div class="qnpc">${esc(q.npc || "No NPC")} · Lv ${q.lv}</div></span>
-    <span class="qside"><button class="btn ghost small" data-undone="${q.id}" title="Not done after all">Undo</button><button class="info" data-info="${q.id}" title="Details">ⓘ</button></span>
-  </div>`;
   const on = selected.has(q.id);
   const over = q.lv > state.level;
   return `<label class="q ${on ? "on" : ""}" data-id="${q.id}">
@@ -258,11 +273,8 @@ function setFold(keys, shut) {
   save();
   renderQuests();
 }
-let doneOpen = false;
 function renderQuests() {
-  const all = visibleQuests();
-  const list = all.filter((q) => !done.has(q.id));
-  const doneList = all.filter((q) => done.has(q.id)).sort((a, b) => a.lv - b.lv || a.name.localeCompare(b.name));
+  const list = visibleQuests();
   const groups = groupQuests(list);
   lastGroups = new Map(groups.map((g) => [g.key, g.quests.map((q) => q.id)]));
   let html = "";
@@ -275,13 +287,26 @@ function renderQuests() {
   }
   if (groups.length > 1)
     html = `<div class="qgroup foldall"><button class="btn ghost small" data-foldall="1">▸ Collapse all</button><button class="btn ghost small" data-foldall="0">▾ Expand all</button></div>` + html;
-  if (doneList.length)
-    html += `<details class="donegrp" id="doneGrp" ${doneOpen ? "open" : ""}><summary>✔ Done <span class="muted">${doneList.length}</span> <span class="muted small">— quests you finished; click to show</span></summary>
-      <div class="qlist">${doneList.map(questCard).join("")}</div></details>`;
   $("#qlist").innerHTML = html || `<div class="empty">No quests match these filters.</div>`;
-  $("#doneGrp")?.addEventListener("toggle", (e) => (doneOpen = e.target.open));
-  $("#listInfo").textContent = `${list.length} of ${data.quests.length} quests shown${done.size ? ` · ${done.size} done` : ""}`;
+  $("#listInfo").textContent = `${list.length} of ${data.quests.length} quests shown${done.size ? ` · ${done.size} done (see ⚙️ Settings)` : ""}`;
   updateCount();
+  if ($("#settingsDlg").open) renderSettings();
+}
+
+// Settings: every done quest, each with its own undo.
+function renderSettings() {
+  const s = $("#setSearch").value.trim().toLowerCase();
+  const list = data.quests
+    .filter((q) => done.has(q.id) && `${q.name} ${q.npc}`.toLowerCase().includes(s))
+    .sort((a, b) => a.lv - b.lv || a.name.localeCompare(b.name));
+  $("#setCount").textContent = done.size;
+  $("#setList").innerHTML =
+    list
+      .map(
+        (q) => `<div class="setrow">${npcImg(q.npc, "npcmini")}<div><div class="qname">${esc(q.name)}</div><div class="qnpc">${esc(q.npc || "No NPC")} · Lv ${q.lv}</div></div>
+      <button class="btn small" data-undone="${q.id}" title="Put this quest back in the list">↺ Undo</button></div>`
+      )
+      .join("") || `<div class="empty">${done.size ? "No done quests match." : "No done quests yet."}</div>`;
 }
 
 function questDialog(id) {
@@ -543,6 +568,7 @@ async function boot() {
   };
   $("#selNone").onclick = clearSelection;
   $("#clearSel").onclick = clearSelection;
+  $("#doneSel").onclick = markSelectionDone;
 
   $("#qlist").addEventListener("click", (e) => {
     if (e.target.closest(".mapref")) return; // map links navigate, they don't tick the quest
@@ -551,10 +577,10 @@ async function boot() {
       e.preventDefault();
       return questDialog(info.dataset.info);
     }
-    const dn = e.target.closest("[data-done], [data-undone]");
+    const dn = e.target.closest("[data-done]");
     if (dn) {
       e.preventDefault();
-      setDone([dn.dataset.done || dn.dataset.undone], !!dn.dataset.done);
+      setDone([dn.dataset.done], true);
       return renderQuests();
     }
     const fold = e.target.closest("[data-fold]");
@@ -603,6 +629,20 @@ async function boot() {
       renderQuests();
       renderRoute();
     }
+  });
+  $("#settingsBtn").onclick = () => {
+    $("#setSearch").value = "";
+    renderSettings();
+    $("#settingsDlg").showModal();
+  };
+  $("#setSearch").addEventListener("input", renderSettings);
+  $("#settingsDlg").addEventListener("click", (e) => {
+    const dlg = $("#settingsDlg");
+    if (e.target === dlg || e.target.closest("[data-close]")) return dlg.close();
+    const un = e.target.closest("[data-undone]");
+    if (!un) return;
+    setDone([un.dataset.undone], false);
+    selectionChanged();
   });
   $("#questDlg").addEventListener("click", (e) => {
     const dlg = $("#questDlg");

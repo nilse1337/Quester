@@ -27,6 +27,7 @@
     <div class="hdr-right">
       <label class="field mylv" title="Your character level. Used by the level filter, the map helper and the route.">My level <input id="myLevel" type="number" min="1" max="200" value="1"></label>
       <span class="sel-count" id="selCount">0 selected</span>
+      <button class="btn" id="settingsBtn" title="Settings: see your done quests and undo them" aria-label="Settings">⚙️</button>
     </div>
   </header>
 
@@ -116,6 +117,7 @@
         <button class="btn undosel" id="clearSel" title="Unselect every quest">↺ Undo selection <b id="undoCount"></b></button>
         <div class="nextbar">
           <span id="nextInfo"></span>
+          <button class="btn markdone" id="doneSel" title="Mark every selected quest as done: they leave the list">✔ Mark <b id="doneCount"></b> done</button>
           <a class="btn primary" href="#route">Next: plan route →</a>
         </div>
       </div>
@@ -178,8 +180,16 @@
   </main>
 
   <dialog id="questDlg" class="panel"></dialog>
+  <dialog id="settingsDlg" class="panel">
+    <div class="sethead"><h3>⚙️ Settings</h3><button class="btn ghost" data-close title="Close">✕</button></div>
+    <b>Done quests</b> <span class="muted" id="setCount"></span>
+    <div class="note">Quests you marked as done are hidden from the quest list. Undo one to put it back.</div>
+    <div class="search"><span>🔍</span><input id="setSearch" type="search" placeholder="Search done quests or NPCs…" autocomplete="off"></div>
+    <div class="setlist" id="setList"></div>
+  </dialog>
   <dialog id="mapDlg" class="panel"></dialog>
   <div class="maptip" id="maptip" hidden></div>
+  <div class="toast" id="doneToast" role="status" hidden><span id="doneToastText"></span><button class="btn small" id="doneToastUndo">↺ Undo</button></div>
 
   <footer>
     <div><b>Quester</b> · <span id="dataInfo">loading data…</span></div>

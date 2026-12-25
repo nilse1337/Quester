@@ -8,6 +8,8 @@ Quest planner for **MapleStory Classic World**. Tick the quests you still want t
 - **Scan game** – share your MapleStory window; Quester reads the quest names from your quest log (OCR with [Tesseract.js](https://tesseract.projectnaptha.com/), in the browser) and records them so you can add them to the route.
 - **Map cards** – hover any map name for its picture, the way there from the nearest town and the NPCs along the way.
 
+Tick several quests and press **Mark done** in the bottom bar to finish them all at once. Done quests leave the list; undo them one by one under ⚙️ **Settings**.
+
 Quests can be sorted by level, quest name or NPC name and filtered by level, region and type.
 
 The site is static (plain HTML, CSS and JavaScript) and runs on GitHub Pages.
