@@ -363,6 +363,7 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .scan-stage video { width: 100%; height: auto; display: block; }
 .scan-crop { position: absolute; border: 2px solid var(--accent); background: #f59e0b22; box-shadow: 0 0 0 9999px #0008; pointer-events: none; }
 .scan-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); }
+.scan-empty[hidden] { display: none; }
 .scan-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow: auto; counter-reset: sc; }
 .scan-list li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); }
 .scan-list li[data-id]::before { counter-increment: sc; content: counter(sc); width: 20px; text-align: center; color: var(--accent2); font-family: Fredoka, Nunito, sans-serif; }
