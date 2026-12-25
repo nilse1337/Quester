@@ -211,13 +211,11 @@ footer { border-top: 1px solid var(--line); padding: 16px 22px 26px; font-size: 
 .qbtns { display: flex; gap: 8px; align-items: center; }
 .donebtn { background: none; border: 1px solid var(--line2); border-radius: 6px; color: var(--dim); cursor: pointer; font-size: 11px; padding: 0 5px; line-height: 18px; }
 .donebtn:hover { color: var(--good); border-color: var(--good); }
-.donegrp { grid-column: 1 / -1; margin-top: 18px; border: 1px solid var(--line); border-radius: 12px; background: #080a0f; padding: 10px 12px; }
-.donegrp summary { cursor: pointer; font-family: Fredoka, Nunito, sans-serif; font-size: 15px; color: var(--muted); }
-.donegrp .qlist { margin-top: 10px; }
-.q.isdone { cursor: default; background: #0a0d13; border-color: #1a1f2b; opacity: .6; grid-template-columns: 22px 54px 1fr auto; }
-.q.isdone:hover { opacity: .9; background: #0a0d13; }
-.q.isdone .qname { text-decoration: line-through; color: var(--muted); }
-.donemark { color: var(--good); text-align: center; }
+.sethead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+#settingsDlg .search { flex: none; }
+.setlist { margin-top: 10px; max-height: 55vh; overflow: auto; }
+.setrow { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+.setrow img { max-width: 28px; max-height: 28px; }
 dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 
 /* how-to strip */
@@ -247,6 +245,11 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .btn.undosel { border-radius: 999px; padding: 10px 16px; background: #facc15; border-color: #facc15; color: #1a1205; font-family: Fredoka, Nunito, sans-serif; font-size: 14px; box-shadow: 0 8px 30px #000a; display: inline-flex; align-items: center; gap: 8px; }
 .btn.undosel:hover { background: #fde047; border-color: #fde047; }
 .btn.undosel b { background: #1a1205; color: #facc15; border-radius: 999px; padding: 1px 8px; font-size: 12.5px; }
+.btn.markdone { border-color: var(--good); color: var(--good); }
+.btn.markdone:hover { background: var(--good); color: #04120c; }
+.toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); padding: 10px 12px 10px 16px;
+  border-radius: 999px; background: var(--panel2); border: 1px solid var(--good); box-shadow: 0 8px 30px #000a; font-weight: 700; font-size: 13.5px; }
+.toast[hidden] { display: none; }
 
 /* route extras */
 .stop { grid-template-columns: 44px 1fr auto; }
@@ -370,6 +373,8 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 
 @media (max-width: 860px) {
   .howto { grid-template-columns: 1fr 1fr; }
+  .nextbar { flex-wrap: wrap; justify-content: center; border-radius: 18px; padding: 8px 10px; }
+  .toast { bottom: 160px; width: max-content; }
   .howto #hideHowto { display: none; }
   .here-top, .scan-body { grid-template-columns: 1fr; }
   .stopmap { display: none; }
