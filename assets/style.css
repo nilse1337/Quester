@@ -435,6 +435,7 @@ label.pf-row:has(input) { cursor: pointer; }
 .pf-row small { display: block; }
 .pf-foot { position: sticky; bottom: -18px; z-index: 2; margin: 12px -20px -18px; padding: 12px 20px; background: var(--panel); border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .pf-result { margin: 12px 0; }
+.pf-reset { margin-left: 8px; }
 .pf-ticked { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; max-height: 96px; overflow: auto; }
 .pf-ticked .btn { border-color: var(--accent); color: var(--accent2); }
 

@@ -20,6 +20,7 @@ export function initProfile(ctx) {
   let share = null; // {stream, timer, lastSig, crop}
   let reading = Promise.resolve(); // pictures are read one at a time
   let queued = 0;
+  let batch = 0; // goes up on reset, so pictures from before it are ignored
 
   const prof = () => (state.profile ||= { job: "", log: [], syncedAt: 0, at: 0 });
   const logIds = () => (state.profile?.log || []).filter((id) => P.qById.has(id));
@@ -68,9 +69,10 @@ export function initProfile(ctx) {
         <div class="row"><button class="btn" data-pf="files">🖼️ Add screenshots</button><button class="btn" data-pf="share">🖥️ Share game window</button><span class="muted small">or paste with Ctrl+V</span>
           <input id="pfFiles" type="file" accept="image/*" multiple hidden></div>
         <div id="pfShare" hidden><div class="scan-stage" id="pfStage"><video id="pfVideo" muted playsinline></video><div class="scan-crop" id="pfCrop" hidden></div></div>
+          <div class="row"><button class="btn primary" data-pf="resume" hidden>▶ Continue reading</button></div>
           <div class="note">Scroll through your quest log; Quester reads it every few seconds. Drag a box over the quest names if it misses some.</div></div>
         <div class="note" id="pfStatus" role="status"></div></div>
-      <div class="pf-step"><b><i>3</i> Tick every quest in your quest log</b>
+      <div class="pf-step"><b><i>3</i> Tick every quest in your quest log</b> <button class="btn small pf-reset" data-pf="reset" title="Untick every quest and start over">↺ Reset ticks</button>
         <div class="search"><span>🔍</span><input id="pfSearch" type="search" placeholder="Search quest or NPC…" autocomplete="off" value="${esc(search)}"></div>
         <div id="pfList"></div></div>
       <div class="pf-foot"><span id="pfSum"></span><button class="btn primary" data-pf="apply">✔ I've ticked all quests in my log</button></div>`;
@@ -115,6 +117,7 @@ export function initProfile(ctx) {
     $("#pfList .pf-scroll").scrollTop = top;
     const c = count(st);
     $("#pfSum").innerHTML = state.profile?.job ? `<b>${c.log}</b> in your log · <b>${c.complete}</b> will be marked complete · <b>${c.open}</b> stay open` : "Choose your job first (step 1).";
+    dlg.querySelector('[data-pf="reset"]').disabled = !logIds().length;
     dlg.querySelector('[data-pf="apply"]').disabled = !state.profile?.job;
   }
   function count(st) {
@@ -166,14 +169,15 @@ export function initProfile(ctx) {
   // Read one picture after the other. get() returns {canvas} or null.
   function read(get, label = "") {
     queued++;
+    const mine = batch;
     reading = reading.then(async () => {
       try {
         const pic = await get();
-        if (!pic || !dlg.open || view !== "sync") return;
+        if (!pic || !dlg.open || view !== "sync" || mine !== batch) return;
         const reader = await getReader(() => status("Loading the text reader (first time only, about 5 MB)…"));
         status(`Reading${label ? ` ${esc(label)}` : ""}…`);
         const { data: res } = await reader.recognize(pic.canvas);
-        if (!dlg.open || view !== "sync") return;
+        if (!dlg.open || view !== "sync" || mine !== batch) return;
         status(useText(res.text) || "No quest names found. Open the quest log and make sure the names are readable.");
       } catch (err) {
         status(`Could not read the picture: ${esc(err.message || err)}`);
@@ -191,9 +195,23 @@ export function initProfile(ctx) {
         }, f.name);
   }
 
+  // Wrong window or tab read: untick everything. A shared window is paused, because it may
+  // still show the wrong tab and would tick the same quests again.
+  let beforeReset = [];
+  function reset() {
+    beforeReset = logIds();
+    batch++;
+    if (share) share.paused = true;
+    saveProfile({ log: [] });
+    showShare();
+    renderList();
+    status(`Unticked ${plural(beforeReset.length)}. ${share ? "Open the right tab in your quest log, then press <b>Continue reading</b>. " : ""}<button class="btn small" data-pf="unreset">Undo reset</button>`);
+  }
+
   // ---- sharing the game window ----
   function showShare() {
     $("#pfShare").hidden = !share;
+    dlg.querySelector('[data-pf="resume"]').hidden = !share?.paused;
     dlg.querySelector('[data-pf="share"]').textContent = share ? "⏹ Stop sharing" : "🖥️ Share game window";
   }
   async function startShare() {
@@ -211,7 +229,7 @@ export function initProfile(ctx) {
     status("Sharing. Open your quest log in the game.");
   }
   function tick() {
-    if (!share || queued) return;
+    if (!share || share.paused || queued) return;
     const v = $("#pfVideo");
     const pic = v && prepare(v, v.videoWidth, v.videoHeight, share.crop.get());
     if (!pic || pic.sig === share.lastSig) return; // nothing changed on screen
@@ -281,6 +299,18 @@ export function initProfile(ctx) {
     if (a === "share") share ? stopShare() : startShare();
     if (a === "apply") apply();
     if (a === "undo") undo();
+    if (a === "reset") reset();
+    if (a === "unreset") {
+      saveProfile({ log: [...new Set([...beforeReset, ...logIds()])] });
+      renderList();
+      status("Your ticks are back.");
+    }
+    if (a === "resume" && share) {
+      Object.assign(share, { paused: false, lastSig: null });
+      showShare();
+      status("Reading…");
+      tick();
+    }
   });
   dlg.addEventListener("change", (e) => {
     const t = e.target;

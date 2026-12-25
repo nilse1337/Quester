@@ -6,7 +6,7 @@ Quest planner for **MapleStory Classic World**. Tick the quests you still want t
 - **Supplies** – every item and monster the selected quests need, added up, with drop rates and the best maps.
 - **Where am I?** – enter your current map to see which monsters there are wanted by quests, and quests you can accept and finish without coming back.
 - **Scan game** – share your MapleStory window; Quester reads the quest names from your quest log (OCR with [Tesseract.js](https://tesseract.projectnaptha.com/), in the browser) and records them so you can add them to the route.
-- **Sync quests** – already playing? Open your Discord name → **My Profile** → **Sync quests**, enter your level and job and tick what is in your quest log (by hand, from screenshots or by sharing the game window). Every other quest up to your level is marked as done; quests above your level, quests that follow one in your log, daily/weekly/event quests and quests for other jobs are not.
+- **Sync quests** – already playing? Open your Discord name → **My Profile** → **Sync quests**, enter your level and job and tick what is in your quest log (by hand, from screenshots or by sharing the game window). Every other quest up to your level is marked as done; quests above your level, quests that follow one in your log, daily/weekly/event quests and quests for other jobs are not. **Reset ticks** starts over when the wrong quest log tab was read.
 - **Map cards** – hover any map name for its picture, the way there from the nearest town and the NPCs along the way.
 
 Tick several quests and press **Mark done** in the bottom bar to finish them all at once. Done quests leave the list; undo them one by one under ⚙️ **Settings**.

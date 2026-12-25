@@ -12,6 +12,7 @@ export function initScan(ctx) {
   const status = (t) => ($("#scanStatus").innerHTML = t);
 
   let stream = null, busy = false, auto = false, timer = null, lastSig = null;
+  let batch = 0; // goes up on reset, so a picture from before it is ignored
   state.scanned = (state.scanned || []).filter((id) => P.qById.has(id));
 
   // ---- panel ----
@@ -66,10 +67,12 @@ export function initScan(ctx) {
     if (!manual && f.sig === lastSig) return; // nothing changed on screen
     lastSig = f.sig;
     busy = true;
+    const mine = batch;
     try {
       const w = await getReader(() => status("Loading the text reader (first time only, about 5 MB)…"));
       status("Reading…");
       const { data: res } = await w.recognize(f.canvas);
+      if (mine !== batch) return;
       const found = matcher.matchText(res.text);
       let added = 0;
       const seenNow = new Map(); // name -> times seen in this frame
@@ -173,9 +176,13 @@ export function initScan(ctx) {
     location.hash = "#route";
   };
   $("#scanClear").onclick = () => {
+    const wasAuto = auto;
+    batch++;
+    setAuto(false); // the wrong tab may still be open
     state.scanned = [];
     save();
     renderList();
+    status(`List emptied.${wasAuto ? " Auto scan is off: open the right tab in your quest log and turn it on again." : ""}`);
   };
 
   ctx.onDoneChanged = renderList;
