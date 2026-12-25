@@ -278,6 +278,18 @@ function progressHtml({ done: n, total }) {
   return `<span class="gprog ${n === total ? "full" : ""}" title="${n} of ${total} quests in this area completed"><span class="gbar"><i style="width:${pct.toFixed(1)}%"></i></span><b>${n}/${total}</b> completed</span>`;
 }
 
+// The area filter shows the same progress, so it is visible in every sort order.
+function renderRegionChips(progress) {
+  const regions = REGION_ORDER.filter((r) => data.quests.some((q) => q.region === r));
+  $("#regionChips").innerHTML = regions
+    .map((r) => {
+      const a = progress.get(r);
+      const count = a ? ` <b class="chipcount ${a.done === a.total ? "full" : ""}">${a.done}/${a.total}</b>` : "";
+      return `<span class="chip ${state.regions.includes(r) ? "on" : ""}" data-region="${r}"${a ? ` title="${a.done} of ${a.total} quests completed"` : ""}>${esc(regionName(r))}${count}</span>`;
+    })
+    .join("");
+}
+
 let lastGroups = new Map();
 // Groups start collapsed; opened groups are remembered per sort mode, e.g. "region:VictoriaIsland".
 const expanded = new Set(state.expanded || []);
@@ -296,7 +308,9 @@ function renderQuests() {
   const groups = groupQuests(list);
   lastGroups = new Map(groups.map((g) => [g.key, g.quests.map((q) => q.id)]));
   const byArea = !["name", "npc"].includes(state.sortBy);
-  const progress = byArea ? areaProgress() : new Map();
+  const allProgress = areaProgress();
+  const progress = byArea ? allProgress : new Map();
+  renderRegionChips(allProgress);
   let html = "";
   for (const g of groups) {
     const n = g.quests.filter((q) => selected.has(q.id)).length;
@@ -521,8 +535,6 @@ async function boot() {
   initAccount(ctx);
 
   // Filters
-  const regions = REGION_ORDER.filter((r) => data.quests.some((q) => q.region === r));
-  $("#regionChips").innerHTML = regions.map((r) => `<span class="chip ${state.regions.includes(r) ? "on" : ""}" data-region="${r}">${esc(regionName(r))}</span>`).join("");
   $("#search").value = state.search;
   $("#lvMin").value = state.lvMin;
   $("#lvMax").value = state.lvMax;
@@ -578,7 +590,6 @@ async function boot() {
     const r = e.target.closest("[data-region]")?.dataset.region;
     if (!r) return;
     state.regions = state.regions.includes(r) ? state.regions.filter((x) => x !== r) : [...state.regions, r];
-    e.target.classList.toggle("on");
     save();
     renderQuests();
   });

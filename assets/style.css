@@ -434,3 +434,5 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
   .gbar { width: 50px; }
 }
 .qgroup span.gtoggle { cursor: default; pointer-events: none; }
+.chipcount { font-size: 11.5px; font-weight: 700; color: var(--text); opacity: .8; }
+.chipcount.full { color: var(--accent2); opacity: 1; }
