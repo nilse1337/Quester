@@ -9,7 +9,7 @@ Quest planner for **MapleStory Classic World**. Tick the quests you still want t
 - **Sync quests** – already playing? Open your Discord name → **My Profile** → **Sync quests**, enter your level and job and tick what is in your quest log (by hand, from screenshots or by sharing the game window). Every other quest up to your level is marked as done; quests above your level, quests that follow one in your log, daily/weekly/event quests and quests for other jobs are not. **Reset ticks** starts over when the wrong quest log tab was read.
 - **Map cards** – hover any map name for its picture, the way there from the nearest town and the NPCs along the way.
 
-Tick several quests and press **Mark done** in the bottom bar to finish them all at once. Done quests leave the list; undo them one by one under ⚙️ **Settings**.
+Tick several quests and press **Mark done** in the bottom bar to finish them all at once. Done quests move to **Quests done** at the bottom of the list; undo them one by one under ⚙️ **Settings**.
 
 Quests can be sorted by level, quest name or NPC name and filtered by level, region and type.
 
