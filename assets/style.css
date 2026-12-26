@@ -421,6 +421,7 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .wsteps i { display: grid; place-items: center; width: 24px; height: 24px; margin: 0 auto 6px; border-radius: 50%; background: var(--accent); color: #1a1205; font-style: normal; font-weight: 800; }
 .wgo { width: 100%; padding: 13px; font-size: 16px; }
 .wbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.wbtns.one { grid-template-columns: 1fr; }
 .wbtns .btn { padding: 10px; }
 .wnote { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 @media (max-width: 560px) { .wsteps, .wbtns { grid-template-columns: 1fr; } .wsteps li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; } .wsteps i { margin: 0; } }
