@@ -5,6 +5,7 @@ import { initAccount } from "./account.js";
 import { initHere } from "./here.js";
 import { initScan } from "./scan.js";
 import { initProfile } from "./profile.js";
+import { initWelcome } from "./welcome.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -14,6 +15,7 @@ const REGION_ORDER = ["MapleIsland", "VictoriaIsland", "Ossyria", "Other", "Even
 const PAGES = ["quests", "route", "supplies", "here"];
 const STORE = "quester.v1";
 
+const stored = JSON.parse(localStorage.getItem(STORE) || "null");
 const state = Object.assign(
   {
     selected: [],
@@ -38,7 +40,8 @@ const state = Object.assign(
     done: [],
     profile: null, // {job, log: quest ids in the quest log, syncedAt, at} (see profile.js)
   },
-  JSON.parse(localStorage.getItem(STORE) || "{}")
+  // Nothing stored: a first visit, which starts with the welcome (see welcome.js).
+  stored || { welcome: "open" }
 );
 const selected = new Set(state.selected);
 const done = new Set(state.done);
@@ -69,6 +72,7 @@ function applySynced(d) {
   selectionChanged();
   if (location.hash.startsWith("#route")) renderRoute();
   ctxRef.onProfileChanged?.();
+  ctxRef.onSyncDone?.();
 }
 
 let data, P, regionName;
@@ -577,6 +581,7 @@ async function boot() {
   here = initHere(ctx);
   scan = initScan(ctx);
   initProfile(ctx);
+  initWelcome(ctx);
   initAccount(ctx);
 
   // Filters
@@ -754,6 +759,7 @@ async function boot() {
   routeOpt("#levelMode", "levelMode");
   routeOpt("#startMap", "start");
 
+  ctx.startWelcome();
   renderQuests();
   window.addEventListener("hashchange", () => show(location.hash.slice(1)));
   show(location.hash.slice(1));

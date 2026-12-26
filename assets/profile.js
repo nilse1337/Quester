@@ -47,9 +47,11 @@ export function initProfile(ctx) {
       dlg.innerHTML = `${head}<div class="pf-result"><b>✔ Your quests are synced</b>
         <ul><li><b>${c.complete}</b> marked as complete</li><li><b>${c.log}</b> in your quest log, added to your selection</li><li><b>${c.open}</b> still open${c.level ? ` (${c.level} above level ${state.level})` : ""}</li></ul>
         <div class="note" role="status">${
-          result.saved === null ? "Saving to your Discord account…" : result.saved ? "Saved to your Discord account. You don't have to do this again." : "Saved in this browser, but your Discord account could not be reached. Quester tries again by itself."
+          !ctx.loggedIn()
+            ? "Saved in this browser only. Log in with Discord to keep it for good and on every device."
+            : result.saved === null ? "Saving to your Discord account…" : result.saved ? "Saved to your Discord account. You don't have to do this again." : "Saved in this browser, but your Discord account could not be reached. Quester tries again by itself."
         }</div></div>
-        <div class="row"><button class="btn primary" data-close>Done</button><button class="btn" data-pf="undo">↺ Undo this sync</button></div>`;
+        <div class="row">${ctx.loggedIn() ? "" : `<button class="btn discord" data-pf="login">Log in with Discord</button>`}<button class="btn ${ctx.loggedIn() ? "primary" : ""}" data-close>Done</button><button class="btn" data-pf="undo">↺ Undo this sync</button></div>`;
       return;
     }
     dlg.innerHTML = `${head}
@@ -282,6 +284,7 @@ export function initProfile(ctx) {
     setDone(ids("complete"), true);
     setSel(ids("log"), true);
     saveProfile({ syncedAt: Date.now(), ask: [] });
+    ctx.onSyncDone?.();
     ctx.selectionChanged();
     await finish({ counts, prev, saved: null });
   }
@@ -299,6 +302,7 @@ export function initProfile(ctx) {
     setSel([...selected], false);
     setSel(prev.selected, true);
     saveProfile({ syncedAt: prev.syncedAt });
+    ctx.onSyncDone?.();
     ctx.selectionChanged();
     view = "sync";
     render();
@@ -310,12 +314,7 @@ export function initProfile(ctx) {
   dlg.addEventListener("click", (e) => {
     if (e.target === dlg || e.target.closest("[data-close]")) return dlg.close();
     const a = e.target.closest("[data-pf]")?.dataset.pf;
-    if (a === "sync") {
-      // Quests finished since the last sync are no longer in the log.
-      if (logIds().some((id) => done.has(id))) saveProfile({ log: logIds().filter((id) => !done.has(id)) });
-      view = "sync";
-      render();
-    }
+    if (a === "sync") openSync();
     const un = e.target.closest("[data-unlog]")?.dataset.unlog;
     if (un) {
       saveProfile({ log: logIds().filter((id) => id !== un) });
@@ -335,6 +334,7 @@ export function initProfile(ctx) {
     if (a === "files") $("#pfFiles").click();
     if (a === "share") share ? stopShare() : startShare();
     if (a === "apply") apply();
+    if (a === "login") ctx.login();
     if (a === "undo") undo();
     if (a === "reset") reset();
     if (a === "unreset") {
@@ -392,11 +392,17 @@ export function initProfile(ctx) {
   });
   dlg.addEventListener("close", stopShare);
 
-  ctx.openProfile = () => {
+  function openSync() {
+    // Quests finished since the last sync are no longer in the log.
+    if (logIds().some((id) => done.has(id))) saveProfile({ log: logIds().filter((id) => !done.has(id)) });
+    view = "sync";
+    render();
+  }
+  ctx.openProfile = (start = "home") => {
     view = "home";
     search = "";
-    render();
-    dlg.showModal();
+    start === "sync" ? openSync() : render();
+    if (!dlg.open) dlg.showModal();
   };
   // New data came in from another device.
   ctx.onProfileChanged = () => {
