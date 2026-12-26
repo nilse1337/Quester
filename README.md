@@ -8,6 +8,7 @@ Quest planner for **MapleStory Classic World**. Tick the quests you still want t
 - **Scan game** – share your MapleStory window; Quester reads the quest names from your quest log (OCR with [Tesseract.js](https://tesseract.projectnaptha.com/), in the browser) and records them so you can add them to the route.
 - **Sync quests** – already playing? Open your Discord name → **My Profile** → **Sync quests**, enter your level and job and tick what is in your quest log (by hand, from screenshots or by sharing the game window). Every other quest up to your level is marked as done; quests above your level, quests that follow one in your log, daily/weekly/event quests and quests for other jobs are not. **Reset ticks** starts over when the wrong quest log tab was read.
 - **First time** – a welcome, shown once, (as on damagecheck.it) leads straight to logging in with Discord and **Sync quests**. Until you have synced, **Get started!** stays in the header.
+- **Damage Check character** – after logging in with Discord, Quester takes your character over from [damagecheck.it](https://damagecheck.it): level and job are filled in, and **My Profile** shows its picture, stats and equipment. With several characters you pick which one Quester follows.
 - **Map cards** – hover any map name for its picture, the way there from the nearest town and the NPCs along the way.
 
 Tick several quests and press **Mark done** in the bottom bar to finish them all at once. Done quests move to **Quests done** at the bottom of the list; undo them one by one under ⚙️ **Settings**.
@@ -38,6 +39,8 @@ It runs on a small Cloudflare Worker in `worker/` (the same idea as on damageche
 
 Everything is stored under the user's Discord id. The damagecheck.it admin panel has a **Quester** tab that lists these accounts and the quests each one finished: it calls `/admin/users` and `/admin/user?id=` with its own admin login, which this Worker checks at damagecheck-auth's `/me` (`DC_AUTH_URL`, `ADMIN_ORIGINS` in `worker/wrangler.toml`).
 
+The damagecheck.it character is read by the browser straight from `damagecheck-auth` (`assets/damagecheck.js`): Quester's login is followed by damagecheck's own login with the same Discord account, which sends its token back as `#dcauth=`. Quester only reads `/me` and `/data` there. `damagecheck-auth` must therefore allow the site Quester runs on; `https://nilse1337.github.io` is allowed, your own domain has to be added there too.
+
 One-time setup:
 
 1. **Discord:** in the [Developer Portal](https://discord.com/developers/applications), create an application (or reuse one). Under **OAuth2**, add the redirect `https://quester-auth.<your-subdomain>.workers.dev/callback`. Copy the **Client ID** and **Client Secret**.
@@ -54,6 +57,7 @@ node scripts/fetch-images.mjs         # map pictures and monster sprites into im
 node scripts/test-planner.mjs         # sanity checks for the route planner
 node scripts/test-ocr-match.mjs       # checks for the quest-name matcher of the game scan
 node scripts/test-inventory.mjs       # checks for Sync quests
+node scripts/test-damagecheck.mjs     # checks for taking the character over from damagecheck.it
 node scripts/test-gameui.mjs          # checks for finding the quest window in a screenshot
 python3 -m http.server 8765           # then open http://localhost:8765
 cd worker && npx wrangler dev --port 8787   # login worker; in the browser console:

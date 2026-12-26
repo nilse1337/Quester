@@ -2,6 +2,7 @@ import { createPlanner } from "./planner.js";
 import { initMapTip } from "./maptip.js";
 import { initMapView } from "./mapview.js";
 import { initAccount } from "./account.js";
+import { initDamageCheck } from "./damagecheck.js";
 import { initHere } from "./here.js";
 import { initScan } from "./scan.js";
 import { initProfile } from "./profile.js";
@@ -37,7 +38,7 @@ const state = Object.assign(
     hereRepeat: false,
     scanned: [],
     done: [],
-    profile: null, // {job, log: quest ids in the quest log, syncedAt, at} (see profile.js)
+    profile: null, // {job, log: quest ids in the quest log, syncedAt, at} (see profile.js), dc: character followed on damagecheck.it
   },
   JSON.parse(localStorage.getItem(STORE) || "{}")
 );
@@ -580,6 +581,7 @@ async function boot() {
   scan = initScan(ctx);
   initProfile(ctx);
   initWelcome(ctx);
+  initDamageCheck(ctx);
   initAccount(ctx);
 
   // Filters

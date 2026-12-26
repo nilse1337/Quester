@@ -433,6 +433,15 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .pf-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
 .pf-tiles div { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
 .pf-tiles small { display: block; color: var(--muted); }
+.dc-card { margin: 12px 0; padding: 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; }
+.dc-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dc-head img { width: 72px; height: 72px; object-fit: contain; }
+.dc-head .field { margin-left: auto; }
+.dc-name { font: 700 18px/1.2 Fredoka, Nunito, sans-serif; }
+.dc-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px 12px; margin: 10px 0; }
+.dc-stats small, .dc-gear small { display: block; color: var(--muted); }
+.dc-card summary { cursor: pointer; }
+.dc-gear { display: grid; grid-template-columns: 80px 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
 .pf-step { margin-top: 14px; }
 .pf-step > b i { font-style: normal; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #1a1205; font-size: 12px; margin-right: 4px; }
 .pf-step .row { align-items: center; }
