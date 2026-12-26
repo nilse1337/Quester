@@ -15,7 +15,6 @@ const REGION_ORDER = ["MapleIsland", "VictoriaIsland", "Ossyria", "Other", "Even
 const PAGES = ["quests", "route", "supplies", "here"];
 const STORE = "quester.v1";
 
-const stored = JSON.parse(localStorage.getItem(STORE) || "null");
 const state = Object.assign(
   {
     selected: [],
@@ -40,8 +39,7 @@ const state = Object.assign(
     done: [],
     profile: null, // {job, log: quest ids in the quest log, syncedAt, at} (see profile.js)
   },
-  // Nothing stored: a first visit, which starts with the welcome (see welcome.js).
-  stored || { welcome: "open" }
+  JSON.parse(localStorage.getItem(STORE) || "{}")
 );
 const selected = new Set(state.selected);
 const done = new Set(state.done);

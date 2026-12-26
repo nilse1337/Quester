@@ -116,8 +116,6 @@ export function initAccount(ctx) {
         busy = false;
         await push();
         status = r.data ? "Synced with your other devices" : "Saved to your account";
-        if (fresh) ctx.onLoggedIn?.();
-        fresh = false;
       } else if (me.updated > (auth.base || 0) && at === rev) {
         const r = await api("/data");
         if (at !== rev) return; // changed here in the meantime: that gets saved instead
@@ -126,6 +124,7 @@ export function initAccount(ctx) {
         keep();
         status = "Updated from your other device";
       }
+      ctx.onAccountReady?.();
     } catch (e) {
       if (auth) status = "Could not reach the login server";
     } finally {
