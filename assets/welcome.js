@@ -1,43 +1,57 @@
-// First visit: a welcome like on damagecheck.it that leads straight to "Sync quests".
-// state.welcome: "open" until it is answered, "login" while logging in from it, then "seen".
+// A welcome like on damagecheck.it that leads straight to "Sync quests". It opens by itself
+// once for everyone who has not synced yet, also when they used Quester before.
+// state.welcome: "login" while logging in from it, "done" when it has been answered.
 export function initWelcome(ctx) {
-  const { state, done, save, $ } = ctx;
+  const { state, save, $ } = ctx;
   const dlg = $("#welcomeDlg"), btn = $("#startBtn");
   const synced = () => !!state.profile?.syncedAt;
   const set = (v) => {
+    if (state.welcome === v) return;
     state.welcome = v;
     save();
   };
+  function open() {
+    // Logged in already: no login needed, so the first button starts right away.
+    const inn = ctx.loggedIn();
+    dlg.querySelector(".wgo").textContent = inn ? "Get started →" : "Log in with Discord and start →";
+    dlg.querySelector('[data-welcome="local"]').hidden = inn;
+    dlg.querySelector(".wbtns").classList.toggle("one", inn);
+    dlg.querySelector(".wnote").hidden = inn;
+    if (!dlg.open) dlg.showModal();
+  }
 
   // "Get started!" stays in the header until the quests are synced.
   const showButton = () => (btn.hidden = synced());
   ctx.onSyncDone = showButton;
   showButton();
-  btn.onclick = () => (ctx.loggedIn() ? ctx.openProfile("sync") : dlg.showModal());
+  btn.onclick = () => (ctx.loggedIn() ? ctx.openProfile("sync") : open());
 
   dlg.addEventListener("click", (e) => {
     const a = e.target.closest("[data-welcome]")?.dataset.welcome;
-    if (a === "login") {
+    if (a === "login" && !ctx.loggedIn()) {
       set("login");
       ctx.login();
-    }
-    if (a === "local") {
+    } else if (a) {
       dlg.close();
-      ctx.openProfile("sync");
+      if (a !== "close") ctx.openProfile("sync");
     }
-    if (a === "close") dlg.close();
   });
-  for (const ev of ["cancel", "close"]) dlg.addEventListener(ev, () => set("seen"));
+  for (const ev of ["cancel", "close"]) dlg.addEventListener(ev, () => set("done"));
 
-  // Back from Discord with the account's data loaded. An account that never synced starts now.
-  ctx.onLoggedIn = () => {
+  // Logged in and the account's data is loaded, so it is known whether it ever synced.
+  let ready = false;
+  ctx.onAccountReady = () => {
+    if (ready) return;
+    ready = true;
     const asked = state.welcome === "login";
-    if (state.welcome !== "seen") set("seen");
-    if (!synced() && (asked || !done.size)) ctx.openProfile("sync");
+    if (synced() || asked) set("done");
+    if (synced() || document.querySelector("dialog[open]")) return;
+    if (asked) ctx.openProfile("sync");
+    else if (state.welcome !== "done") open();
   };
 
-  // Called once the login is known. "login" without being logged in: it was cancelled.
+  // Not logged in ("login" here means that logging in was cancelled).
   ctx.startWelcome = () => {
-    if (["open", "login"].includes(state.welcome) && !ctx.loggedIn() && !synced()) dlg.showModal();
+    if (!ctx.loggedIn() && !synced() && state.welcome !== "done") open();
   };
 }

@@ -116,7 +116,7 @@ export function initAccount(ctx) {
         busy = false;
         await push();
         status = r.data ? "Synced with your other devices" : "Saved to your account";
-        if (fresh) ctx.onLoggedIn?.();
+        if (fresh && (await ctx.dcAfterLogin())) return;
         fresh = false;
       } else if (me.updated > (auth.base || 0) && at === rev) {
         const r = await api("/data");
@@ -126,6 +126,8 @@ export function initAccount(ctx) {
         keep();
         status = "Updated from your other device";
       }
+      ctx.dcReady();
+      ctx.onAccountReady?.();
     } catch (e) {
       if (auth) status = "Could not reach the login server";
     } finally {
@@ -170,6 +172,7 @@ export function initAccount(ctx) {
       try {
         await api("/logout", "POST");
       } catch {}
+      await ctx.dcLogout();
       auth = null;
       keep();
       render();
