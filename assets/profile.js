@@ -56,10 +56,15 @@ export function initProfile(ctx) {
     }
     dlg.innerHTML = `${head}
       <div class="pf-tiles"><div><small>Level</small><b>${state.level}</b></div><div><small>Job</small><b>${esc(p?.job || "Not set")}</b></div><div><small>Quests done</small><b>${done.size}</b></div></div>
+      ${ctx.dcCard()}
       <div class="note">${p?.syncedAt ? `Quests last synced on ${new Date(p.syncedAt).toLocaleDateString()}. Your progress is saved to your Discord account.` : "Already playing? Tell Quester which quests are in your quest log, and it marks everything you have finished."}</div>
       <div class="row"><button class="btn primary" data-pf="sync">📋 Sync quests</button></div>`;
   }
 
+  const fromDc = () => {
+    const c = ctx.dcCharacter();
+    return c ? `Taken over from <b>${esc(c.name)}</b> on Damage Check. Change it here if it is not right.` : "";
+  };
   function renderSync() {
     dlg.classList.add("wide");
     const opt = (j) => `<option ${state.profile?.job === j ? "selected" : ""}>${esc(j)}</option>`;
@@ -69,7 +74,7 @@ export function initProfile(ctx) {
         <div class="row"><label class="field">Level <input id="pfLevel" type="number" min="1" max="200" value="${state.level}"></label>
         <label class="field">Job <select id="pfJob"><option value="">Choose your job</option>${classes
           .map((c) => (c === "Beginner" ? opt(c) : `<optgroup label="${c}">${Object.keys(JOBS).filter((j) => JOBS[j] === c).map(opt).join("")}</optgroup>`))
-          .join("")}</select></label></div></div>
+          .join("")}</select></label></div><div class="note" id="pfFrom">${fromDc()}</div></div>
       <div class="pf-step"><b><i>2</i> Read it from your game</b> <span class="muted small">optional</span>
         <div class="note">Show your <b>quest log</b> on the <b>In Progress</b> tab. Level and job are read from the bar at the bottom of the game. Pictures stay on your own device.</div>
         <div class="row"><button class="btn" data-pf="files">🖼️ Add screenshots</button><button class="btn" data-pf="share">🖥️ Share game window</button><span class="muted small">or paste with Ctrl+V</span>
@@ -410,6 +415,7 @@ export function initProfile(ctx) {
     if (view === "sync") {
       $("#pfLevel").value = state.level;
       $("#pfJob").value = state.profile?.job || "";
+      $("#pfFrom").innerHTML = fromDc();
       renderList();
     } else if (view === "home") render();
   };
