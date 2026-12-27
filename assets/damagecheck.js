@@ -123,6 +123,19 @@ export function initDamageCheck(ctx) {
     load();
   });
 
+  // Feedback about Quester (feedback.js) is kept there too. Works without a login; with one it is
+  // linked to the account, so the admin can write back.
+  ctx.dcFeedback = async ({ part, msg }) => {
+    const me = ctx.accountUser?.(), c = ctx.dcCharacter();
+    const r = await fetch(`${DC_URL}/suggest`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(me && dc.token ? { Authorization: `Bearer ${dc.token}` } : {}) },
+      body: JSON.stringify({ app: "quester", part, msg, from: me?.name || "", char: c ? [c.name, c.job, c.level && `Lv ${c.level}`].filter(Boolean).join(" · ") : "" }),
+    });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || "not sent");
+  };
+
   // ---- in My Profile ----
   ctx.dcCharacter = () => (ctx.loggedIn() ? followed() : null);
   ctx.dcCard = () => {

@@ -7,6 +7,7 @@ import { initHere } from "./here.js";
 import { initScan } from "./scan.js";
 import { initProfile } from "./profile.js";
 import { initWelcome } from "./welcome.js";
+import { initFeedback } from "./feedback.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -583,6 +584,7 @@ async function boot() {
   initWelcome(ctx);
   initDamageCheck(ctx);
   initAccount(ctx);
+  initFeedback(ctx);
 
   // Filters
   $("#search").value = state.search;

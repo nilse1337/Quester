@@ -506,3 +506,20 @@ label.pf-row:has(input) { cursor: pointer; }
 .q.isdone > :not(.stamp) { filter: grayscale(1); opacity: .6; }
 .stamp { position: absolute; right: 58px; top: 50%; transform: translateY(-50%) rotate(-14deg); padding: 2px 10px; border: 3px solid #ef2b2b; border-radius: 6px; color: #ef2b2b;
   font-family: Fredoka, Nunito, sans-serif; font-weight: 700; font-size: 22px; line-height: 1.15; letter-spacing: .1em; opacity: .9; pointer-events: none; }
+
+/* feedback: a tab on the left edge */
+.fbtab {
+  position: fixed; left: 0; top: 50%; z-index: 25; transform: translateY(-50%); writing-mode: vertical-rl;
+  padding: 12px 5px; border: 1px solid var(--accent); border-left: 0; border-radius: 0 10px 10px 0; cursor: pointer;
+  background: linear-gradient(180deg, var(--accent2), var(--accent)); color: #1a1205; font: 700 13px/1.2 Fredoka, Nunito, sans-serif;
+}
+.fbtab span { writing-mode: horizontal-tb; display: inline-block; }
+.fbtab:hover { padding-left: 9px; }
+.fbtab:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+#feedbackForm label { display: block; margin: 12px 0 4px; font-weight: 700; font-size: 13px; }
+#feedbackForm :is(select, textarea) { width: 100%; background: var(--panel2); border: 1px solid var(--line2); border-radius: 9px; padding: 9px 10px; color: var(--text); font: inherit; font-size: 14px; }
+#feedbackForm textarea { resize: vertical; min-height: 110px; }
+.fbfoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+#fbStatus { font-size: 13px; color: var(--muted); }
+#fbStatus.bad { color: #fca5a5; }
+@media (max-width: 860px) { .fbtab { padding: 8px 2px; font-size: 11px; } #feedbackForm :is(select, textarea) { font-size: 16px; } }
