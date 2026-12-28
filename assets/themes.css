@@ -146,7 +146,8 @@ body.st10 .nav a.on { background: none; box-shadow: none; color: #f4f86a; border
 body.st10.light { --bg: #cfd2ec; --panel: #eef0fc; --panel2: #dfe2f6; --line: #c0c4e4; --line2: #979cca; --text: #23254a; --muted: #474b72; --dim: #565a82; --accent: #4d5900; --accent2: #7d4700; --good: #0a6340; --warn: #7d4700; --bad: #ad1a2e;
   --c-quests: #6f7f00; --c-route: #3f8f16; --c-supplies: #676a9c; --c-items: #676a9c; --c-kills: #c23a4c; --acfill: #b4cf2a; --acfill2: #d3e65a; --in: #fff;
   --page: url("bg/garden.png") center bottom/1024px 320px repeat-x, linear-gradient(180deg, #b9bde2, #d6d9f1 700px, #c3c7e8) #cfd2ec; }
-body.st10.light .logo + .title small, body.st10.light header :is(.sel-count, .mylv) { color: #fff; }
+body.st10.light .logo + .title small, body.st10.light header .sel-count { color: #fff; }
+body.st10.light .acct-menu { --muted: #474b72; }
 
 /* ---- backgrounds, as on damagecheck.it ---- */
 body { --tglow: 0 0 3px var(--bg), 0 0 8px var(--bg), 0 0 16px var(--bg), 0 0 26px var(--bg); }
@@ -221,4 +222,4 @@ body.st6.lt #st6bg .grid::before{background-image:linear-gradient(rgba(224,22,14
 @media (max-width: 860px) { .sttab { padding: 8px 2px; font-size: 11px; } .styletab.open .stmenu { display: grid; grid-template-columns: 1fr 1fr; } .stmenu button { width: 34px; height: 34px; } }
 /* wider letters in some styles: the page itself must not slide sideways on a phone */
 .field select { max-width: 100%; min-width: 0; }
-@media (max-width: 860px) { .nav { overflow-x: auto; } body.st2 .hdr-right { flex-wrap: wrap; justify-content: flex-end; } .field { max-width: 100%; } .pill { white-space: normal; } .stop > * { min-width: 0; } }
+@media (max-width: 860px) { .nav { overflow-x: auto; } .field { max-width: 100%; } .pill { white-space: normal; } .stop > * { min-width: 0; } }

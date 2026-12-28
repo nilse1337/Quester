@@ -41,7 +41,28 @@ header {
 .nav a.side { margin-left: 8px; border-left: 1px solid var(--line2); border-radius: 0 7px 7px 0; }
 .mylv input { width: 56px; }
 .hdr-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
-.sel-count { font-size: 12.5px; color: var(--muted); font-weight: 700; }
+.title .sel-count { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 10.5px; line-height: 1.2; }
+.sel-count::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #22c55e; }
+/* the buttons on the right, as on damagecheck.it */
+header .btn { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+header .mylv { height: 40px; padding: 3px 4px 3px 12px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel2); color: var(--text); }
+#startBtn { position: relative; background: linear-gradient(180deg, #168a43, #11713a); border-color: #15803d; color: #fff; font-family: var(--hf); }
+#startBtn.start { background: linear-gradient(180deg, #ffd84a, #f5a623); border-color: #ffe58a; color: #2a1a00; font-weight: 800; box-shadow: 0 0 10px rgba(255, 200, 60, .35); }
+#startBtn.start::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; box-shadow: 0 0 22px rgba(255, 200, 60, .75); animation: startglow 1.8s ease-in-out infinite; }
+#startBtn:hover { filter: brightness(1.08); }
+@keyframes startglow { 50% { opacity: .25; } }
+.hq { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid currentColor; font: 900 11.5px/1 system-ui, sans-serif; }
+/* Christmas lights under the bar, only in the season (styles.js) */
+#xlights { position: absolute; left: 0; right: 0; top: 100%; height: 44px; pointer-events: none; overflow: hidden; }
+#xlights svg { position: absolute; left: 0; top: -6px; width: 100%; height: 30px; }
+#xlights .b { position: absolute; top: 11px; width: auto; height: 15px; margin-top: 2px; transform: translateX(-50%); image-rendering: pixelated; animation: xtw 2.4s ease-in-out infinite; }
+#xlights .b.alt { animation-delay: 1.2s; }
+#xlights span.b { width: 10px; margin-top: 4px; border-radius: 50% 50% 45% 45%; background: var(--c); }
+@keyframes xtw { 0%, 100% { filter: brightness(1.15) drop-shadow(0 0 6px var(--c)); } 50% { filter: brightness(.55) drop-shadow(0 0 0 transparent); } }
+@media (prefers-reduced-motion: reduce) { #xlights .b, #startBtn::after { animation: none !important; } }
+/* the tabs get a row of their own when the bar is too narrow */
+@media (max-width: 1180px) { header { flex-wrap: wrap; row-gap: 8px; } .nav { margin-left: 0; order: 3; width: 100%; } .nav a { flex: 1; text-align: center; } }
+@media (min-width: 1361px) { header { padding-inline: calc((100% - 1280px) / 2 + 22px); } }
 
 /* generic */
 main { max-width: 1280px; margin: 0 auto; padding: 8px 22px 40px; }
@@ -484,8 +505,16 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
   .stop { grid-template-columns: 44px 1fr auto; }
   .nav a.side { margin-left: 0; }
   .sugs { grid-template-columns: 1fr; }
-  header { flex-wrap: wrap; padding: 8px 12px; }
-  .nav { margin-left: 0; order: 3; width: 100%; justify-content: space-between; }
+  header { padding: 8px 10px; top: calc(-1 * var(--hide, 0px)); }
+  .nav { order: 1; }
+  .nav { gap: 0; }
+  .nav a { flex: 1 0 auto; padding: 6px 4px; font-size: 12px; letter-spacing: -.02em; }
+  .nav a i { width: 16px; height: 16px; margin-right: 2px; font-size: 10px; }
+  header .hdr-right .btn { padding-inline: 10px; }
+  body.st2 header .nav a { font-size: 10.5px; letter-spacing: -.08em; }
+  .hdr-right { order: 2; width: 100%; gap: 6px; }
+  header .mylv { margin-right: auto; padding-left: 8px; white-space: nowrap; }
+  .hdr-right .acct { position: absolute; right: 10px; top: 8px; }
   main { padding: 4px 12px 30px; }
   .summary { grid-template-columns: repeat(2, 1fr); }
   .supplies { grid-template-columns: 1fr; }
@@ -502,14 +531,14 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 
 /* account (Discord login) */
 .acct { position: relative; }
-.btn.discord { background: #5865f2; border-color: #5865f2; color: #fff; display: inline-flex; align-items: center; gap: 6px; }
+.acct .btn.discord, .acct-me { width: 40px; padding: 0; border-radius: 50%; }
+.btn.discord { background: #5865f2; border-color: #5865f2; color: #fff; }
 .btn.discord:hover { background: #4752c4; border-color: #4752c4; }
-.acct-me { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px 4px 4px; }
-.acct-me img { width: 24px; height: 24px; border-radius: 50%; }
-.acct-me .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+.acct-me { position: relative; }
+.acct-me img { width: 100%; height: 100%; border-radius: 50%; }
+.acct-me .dot { position: absolute; right: 0; bottom: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--good); }
 .acct-me .dot.busy { background: var(--warn); }
 .acct-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; padding: 10px; display: flex; flex-direction: column; gap: 6px; width: 230px; box-shadow: 0 10px 30px #000a; }
-@media (max-width: 860px) { .btn.discord { font-size: 0; gap: 0; padding: 6px 8px; } .acct-me span { display: none; } }
 
 /* welcome on a first visit, like on damagecheck.it */
 #welcomeDlg { text-align: center; padding: 26px 28px 20px; }
@@ -624,3 +653,4 @@ label.pf-row:has(input) { cursor: pointer; }
 #fbStatus { font-size: 13px; color: var(--muted); }
 #fbStatus.bad { color: #fca5a5; }
 @media (max-width: 860px) { .fbtab { padding: 8px 2px; font-size: 11px; } #feedbackForm :is(select, textarea) { font-size: 16px; } }
+@media (max-width: 380px) { .nav a { padding: 6px 2px; font-size: 11px; } body:is(.st2, .st10) header .nav a { font-size: 9.5px; } header .mylv input { width: 46px; } header .hdr-right .btn { padding-inline: 8px; } }

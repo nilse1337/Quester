@@ -20,11 +20,14 @@ export function initWelcome(ctx) {
     if (!dlg.open) dlg.showModal();
   }
 
-  // "Get started!" stays in the header until the quests are synced.
-  const showButton = () => (btn.hidden = synced());
+  // The button in the header, as on damagecheck.it: a glowing "Get started!" until the quests are synced, then "Sync quests".
+  const showButton = () => {
+    btn.classList.toggle("start", !synced());
+    btn.lastElementChild.textContent = synced() ? "Sync quests" : "Get started!";
+  };
   ctx.onSyncDone = showButton;
   showButton();
-  btn.onclick = () => (ctx.loggedIn() ? ctx.openProfile("sync") : open());
+  btn.onclick = () => (ctx.loggedIn() || synced() ? ctx.openProfile("sync") : open());
 
   dlg.addEventListener("click", (e) => {
     const a = e.target.closest("[data-welcome]")?.dataset.welcome;

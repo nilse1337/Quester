@@ -25,7 +25,7 @@
   <header>
     <a class="brand" href="#quests">
       <span class="logo">📜</span>
-      <span class="title"><b class="pxbrand">quester<i>.</i></b><small>MS Classic Quest Planner</small></span>
+      <span class="title"><b class="pxbrand">quester<i>.</i></b><small>MS Classic Quest Planner</small><small class="sel-count" id="selCount">0 selected</small></span>
     </a>
     <nav class="nav" id="nav">
       <a href="#quests" data-page="quests" class="on"><i>1</i> Pick quests</a>
@@ -35,8 +35,8 @@
     </nav>
     <div class="hdr-right">
       <label class="field mylv" title="Your character level. Used by the level filter, the map helper and the route.">My level <input id="myLevel" type="number" min="1" max="200" value="1"></label>
-      <button class="btn primary" id="startBtn" title="Mark the quests you have already finished" hidden>Get started!</button>
-      <span class="sel-count" id="selCount">0 selected</span>
+      <button class="btn" id="startBtn" title="Mark the quests you have already finished">➕ <span>Get started!</span></button>
+      <button class="btn" id="helpBtn" title="Help" aria-label="Help"><span class="hq" aria-hidden="true">?</span></button>
       <button class="btn" id="settingsBtn" title="Settings: see your done quests and undo them" aria-label="Settings">⚙️</button>
     </div>
   </header>
