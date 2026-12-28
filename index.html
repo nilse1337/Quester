@@ -11,8 +11,17 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Fredoka:wght@600;700&family=Nunito:wght@600;700;800&display=swap">
   <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/themes.css">
 </head>
-<body>
+<body class="st1">
+  <div class="lefttabs">
+    <div class="styletab" id="styleTab">
+      <button class="sttab" aria-expanded="false" title="Change the look of Quester">🎨<br><span>Style</span></button>
+      <div class="stmenu"><button data-st="1" title="Style 1: Quester">1</button><button data-st="2" title="Style 2: Digital">2</button><button data-st="5" title="Style 3: Quest journal">3</button><button data-st="6" title="Style 4: Synthwave">4</button><button data-st="7" title="Style 5: Forest">5</button><button data-st="8" title="Style 6: Kerning City">6</button><button data-st="9" title="Style 7: Christmas">7</button><button data-st="10" title="Style 8: Game window">8</button><button data-theme></button></div>
+    </div>
+    <button class="fbtab" id="feedbackBtn" title="Something wrong on Quester? Tell us"><span aria-hidden="true">💬</span> Feedback</button>
+  </div>
+  <script src="assets/styles.js"></script>
   <header>
     <a class="brand" href="#quests">
       <span class="logo">📜</span>
@@ -206,7 +215,6 @@
     </div>
     <div class="wnote">With Discord your quests are saved for good, on every device. Synced before? Log in and everything is there.</div>
   </dialog>
-  <button class="fbtab" id="feedbackBtn" title="Something wrong on Quester? Tell us"><span aria-hidden="true">💬</span> Feedback</button>
   <dialog id="feedbackDlg" class="panel" aria-labelledby="fbTitle">
     <div class="sethead"><h3 id="fbTitle">💬 Feedback</h3><button class="btn ghost" data-close title="Close" aria-label="Close">✕</button></div>
     <form id="feedbackForm" novalidate>
