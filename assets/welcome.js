@@ -38,6 +38,8 @@ export function initWelcome(ctx) {
   });
   for (const ev of ["cancel", "close"]) dlg.addEventListener(ev, () => set("done"));
 
+  ctx.openWelcome = open;
+
   // Logged in and the account's data is loaded, so it is known whether it ever synced.
   let ready = false;
   ctx.onAccountReady = () => {
