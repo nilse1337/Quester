@@ -58,6 +58,7 @@ export function initMapView(ctx) {
   // ---- viewer -------------------------------------------------------------
   const dlg = $("#mapDlg");
   let cur = null;
+  let names = true; // on until someone turns them off
   function openViewer(id, { hl = [], from = null } = {}) {
     const m = data.maps[id];
     if (!m) return;
@@ -68,11 +69,11 @@ export function initMapView(ctx) {
         <div><b>${esc(m.n)}</b><span class="muted small">${esc(m.s || "")} · ${esc(ctx.regionName(m.r))}${lit.length ? ` · <span class="hltxt">● ${esc(lit.join(", "))}</span>` : ""}</span></div>
         <span class="mvd-tools">
           <button class="btn small" data-zoom="-1" title="Zoom out">−</button><button class="btn small" data-zoom="1" title="Zoom in">+</button>
-          <span class="chip ${dlg.dataset.labels === "1" ? "on" : ""}" data-labels title="Show every name">Names</span>
+          <span class="chip ${names ? "on" : ""}" data-labels title="Show every name">Names</span>
           <a class="btn small" href="#here/${id}" data-close>📍 Quests on this map</a>
           <button class="btn ghost" data-close title="Close">✕</button>
         </span></div>
-      <div class="mvd-body">${mapView(id, { fit: { w: innerWidth - 90, h: innerHeight * 0.72, minH: 320 }, min: 1, max: 6, hl, from, labels: dlg.dataset.labels === "1" })}</div>
+      <div class="mvd-body">${mapView(id, { fit: { w: innerWidth - 90, h: innerHeight * 0.72, minH: 320 }, min: 1, max: 6, hl, from, labels: names })}</div>
       <div class="muted small mvd-foot">🌀 portals: click one to look at the next map. Scroll to move around.</div>`;
     if (!dlg.open) dlg.showModal();
   }
@@ -100,9 +101,9 @@ export function initMapView(ctx) {
       return;
     }
     if (e.target.closest("[data-labels]")) {
-      dlg.dataset.labels = dlg.dataset.labels === "1" ? "" : "1";
+      names = !names;
       e.target.closest("[data-labels]").classList.toggle("on");
-      dlg.querySelector(".mv")?.classList.toggle("labels", dlg.dataset.labels === "1");
+      dlg.querySelector(".mv")?.classList.toggle("labels", names);
       return;
     }
     const p = e.target.closest("[data-portal]");
