@@ -28,6 +28,10 @@ Everything is in `data/quester.json`:
 | drops | [damagecheck.it](https://damagecheck.it): `drops.json` (which monster drops what) and `mctdrops.json` (kills per drop, from Maple Classic Tracker), on top of the fixed chances in `data/drop-rates.json`. A drop without a known chance is shown without a percentage |
 | pictures | [maplestory.io](https://maplestory.io) (Classic World data), loaded by the browser. The maps it lacks, mostly shops and Ossyria, are in `assets/maps/` |
 
+Items that no drop table covers (objects to break, jump quests, crafting, shops) are listed by hand in `assets/gather.js` with the maps to go to. Sources: [Hidden Street](https://www.hidden-street.net/classic) and [henesys.gg](https://henesys.gg).
+
+Free Market prices come from [Cozy Markets](https://cozy.markets) through damagecheck.it: its price Action writes `quest_prices.json` for the names in `quest_price_names.json` (both in nilse1337/Mob-Filer). Without that file Quester simply shows no prices (`assets/prices.js`).
+
 The GitHub Action in `.github/workflows/update-and-deploy.yml` runs `scripts/build-data.mjs` every day, which only refreshes the drops, commits them when anything changed and deploys the site.
 
 ## Discord login
