@@ -80,21 +80,17 @@ function applySynced(d) {
 let data, P, regionName;
 
 // ---- images & links ----------------------------------------------------------
-// Classic item ids are not GMS ids, so a maplestory.io icon is only used when the item's
-// name matched a GMS item (data.icons, built by scripts/build-data.mjs); otherwise MeowDB's.
-const itemIcon = (id) => {
-  const gms = data.icons?.[id];
-  const src = gms ? `https://maplestory.io/api/GMS/83/item/${gms}/icon` : `https://cdn.meowdb.com/icons/${id}.png`;
-  return `<img class="icon" loading="lazy" alt="" src="${src}" onerror="if(this.dataset.f||!${gms ? 1 : 0}){this.style.display='none'}else{this.dataset.f=1;this.src='https://cdn.meowdb.com/icons/${id}.png'}">`;
-};
-// Map and monster pictures are copied into img/ when the site is deployed (scripts/fetch-images.mjs);
-// MeowDB itself is the fallback.
-const mobIcon = (id) =>
-  `<img class="icon" loading="lazy" alt="" src="img/mobs/${id}.png" onerror="if(this.dataset.f){this.style.display='none'}else{this.dataset.f=1;this.src='https://meowdb.com/msclassic/monsters/sprites/mob_${id}.png'}">`;
+// Pictures come from maplestory.io's Classic World data (region MCW), which uses the same ids as
+// data/quester.json. What it lacks: monsters of Ossyria (mobs[].gms = their id in GMS) and some
+// maps, mostly shops (maps[].pic = 1: the picture is in assets/maps/).
+const MCW = "https://maplestory.io/api/MCW/3.1";
+const icon = (src) => `<img class="icon" loading="lazy" alt="" src="${src}" onerror="this.style.display='none'">`;
+const itemIcon = (id) => icon(`${MCW}/item/${id}/icon`);
+const mobIcon = (id) => icon(data.mobs[id]?.gms ? `https://maplestory.io/api/GMS/83/mob/${data.mobs[id].gms}/icon` : `${MCW}/mob/${id}/icon`);
 function npcImg(name, cls = "npcimg") {
   const n = data.npcs[name];
   if (!n) return `<span class="${cls}">❔</span>`;
-  return `<span class="${cls}"><img loading="lazy" alt="${esc(name)}" src="${esc(n.img)}" onerror="if(this.dataset.f){this.replaceWith('❔')}else{this.dataset.f=1;this.src='${esc(n.alt)}'}"></span>`;
+  return `<span class="${cls}"><img loading="lazy" alt="${esc(name)}" src="${esc(n.img)}" onerror="if(this.dataset.f||!${n.alt ? 1 : 0}){this.replaceWith('❔')}else{this.dataset.f=1;this.src='${esc(n.alt)}'}"></span>`;
 }
 const mapName = (id) => data.maps[id]?.n || "?";
 const mobName = (id) => data.mobs[id]?.name || id;
@@ -128,9 +124,7 @@ const npcWhere = (name) => {
   const m = npcMap(name);
   return m ? mapLink(m, undefined, [name]) : "anywhere";
 };
-const minimap = (id) => `img/maps/${id}.png`;
-// onerror for map pictures: try MeowDB, then run `gone` (JS) when that fails too.
-const mapImgErr = (id, gone) => `if(this.dataset.f){${gone}}else{this.dataset.f=1;this.src='https://meowdb.com/msclassic/maps/minimaps/${id}.png'}`;
+const minimap = (id) => (data.maps[id]?.pic ? `assets/maps/${id}.png` : `${MCW}/map/${Number(id)}/minimap`);
 
 // ---- selection ---------------------------------------------------------------
 let routeDirty = true;
@@ -621,7 +615,7 @@ async function boot() {
 
   const ctx = {
     data, P, state, selected, done, save, setSel, setDone, setLevel, selectionChanged, esc, fmt, $,
-    npcImg, mobIcon, itemIcon, mapLink, mapAttrs, mapName, minimap, mapImgErr, regionName, isEvent, isRepeat, questTags,
+    npcImg, mobIcon, itemIcon, mapLink, mapAttrs, mapName, minimap, regionName, isEvent, isRepeat, questTags,
     showQuest: questDialog,
   };
   ctxRef = ctx;

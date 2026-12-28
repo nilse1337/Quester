@@ -30,7 +30,7 @@ const TRANSPORT = [
     ["010003060", "010003106", "010003109"], // B3
   ].flatMap(([town, first, last]) => [[town, first, 1], [last, town, 1]]),
 ];
-const UNKNOWN_RATE = 0.05; // assumed drop rate when only the monster is known
+const UNKNOWN_RATE = 0.05; // assumed drop rate when no source of the item has a known one
 const UNREACHABLE = 40; // cost when no path is known (e.g. return scroll / taxi)
 
 export function createPlanner(data) {
@@ -114,6 +114,13 @@ export function createPlanner(data) {
     return known.length ? known : (GATHER[id]?.mobs || []).map((mob) => ({ mob, p: null }));
   };
 
+  // For a source with an unknown rate: as rare as the rarest known source of the item, so a
+  // source with a better known rate wins.
+  const unknownRate = (id) => {
+    const known = Object.values(drops[id] || {}).filter(Boolean);
+    return known.length ? Math.min(...known) : UNKNOWN_RATE;
+  };
+
   // Returns Map(mapId -> {mobs:[mobId], rate, gather, objs}) for a need, or null if it cannot be hunted.
   // gather: the item is collected there without hunting; objs is how many objects give it (null: not known).
   // Best map first.
@@ -133,7 +140,7 @@ export function createPlanner(data) {
       }
     };
     if (need.k === "mob") add(need.id, 1);
-    else for (const { mob, p } of mobSources(need.id)) add(mob, p ?? UNKNOWN_RATE);
+    else for (const { mob, p } of mobSources(need.id)) add(mob, p ?? unknownRate(need.id));
     for (const [mapId, n] of Object.entries(gatherOf(need)?.maps || {})) {
       if (!maps[mapId]) continue;
       const e = out.get(mapId) || { mobs: [], rate: 0 };

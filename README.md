@@ -20,21 +20,19 @@ The site is static (plain HTML, CSS and JavaScript) and runs on GitHub Pages.
 
 ## Data
 
-`scripts/build-data.mjs` builds `data/quester.json` from:
+Everything is in `data/quester.json`:
 
-| Source | What |
+| What | Where it comes from |
 | --- | --- |
-| [MeowDB](https://meowdb.com/msclassic) | quests, NPCs and where they stand, maps and portals, monster spawns, drop tables |
-| [damagecheck.it](https://damagecheck.it) `drops.json` | confirmed in-game drop rates |
-| [maplestory.io](https://maplestory.io) | NPC and item images |
+| quests, NPCs and where they stand, maps and portals, monsters | fixed in the file, collected from [MeowDB](https://meowdb.com/msclassic) in December 2026. Nothing downloads them again; change them by hand after a game patch |
+| drops | [damagecheck.it](https://damagecheck.it): `drops.json` (which monster drops what) and `mctdrops.json` (kills per drop, from Maple Classic Tracker), on top of the fixed chances in `data/drop-rates.json`. A drop without a known chance is shown without a percentage |
+| pictures | [maplestory.io](https://maplestory.io) (Classic World data), loaded by the browser. The maps it lacks, mostly shops and Ossyria, are in `assets/maps/` |
 
 Items that no drop table covers (objects to break, jump quests, crafting, shops) are listed by hand in `assets/gather.js` with the maps to go to. Sources: [Hidden Street](https://www.hidden-street.net/classic) and [henesys.gg](https://henesys.gg).
 
 Free Market prices come from [Cozy Markets](https://cozy.markets) through damagecheck.it: its price Action writes `quest_prices.json` for the names in `quest_price_names.json` (both in nilse1337/Mob-Filer). Without that file Quester simply shows no prices (`assets/prices.js`).
 
-Map pictures and monster sprites are copied from MeowDB into `img/` by `scripts/fetch-images.mjs` when the site is deployed (not committed; MeowDB blocks some browsers from loading them directly).
-
-The GitHub Action in `.github/workflows/update-and-deploy.yml` runs the script every day, commits the data when anything changed (for example after a game patch) and deploys the site. To refresh right after a patch, open **Actions → Update data and deploy → Run workflow**.
+The GitHub Action in `.github/workflows/update-and-deploy.yml` runs `scripts/build-data.mjs` every day, which only refreshes the drops, commits them when anything changed and deploys the site.
 
 ## Discord login
 
@@ -57,8 +55,8 @@ The site expects the worker at `https://quester-auth.damagecheck.workers.dev` (`
 ## Development
 
 ```sh
-node scripts/build-data.mjs           # fetch fresh data (about 3 minutes)
-node scripts/fetch-images.mjs         # map pictures and monster sprites into img/
+node scripts/build-data.mjs           # fetch the latest drops from damagecheck.it
+node scripts/test-drops.mjs           # checks for the drops and the data file
 node scripts/test-planner.mjs         # sanity checks for the route planner
 node scripts/test-ocr-match.mjs       # checks for the quest-name matcher of the game scan
 node scripts/test-inventory.mjs       # checks for Sync quests
