@@ -6,6 +6,11 @@ export function initFooter(ctx) {
   // The bar with the next step and the "marked as done" message stay above the footer.
   new ResizeObserver(() => document.documentElement.style.setProperty("--footH", `${foot.offsetHeight}px`)).observe(foot);
 
+  // The top bar on a phone: the tabs and the buttons stay on screen, the name above them scrolls away.
+  const head = $("header");
+  new ResizeObserver(() => head.style.setProperty("--hide", `${Math.max(0, $("#nav").offsetTop - 6)}px`)).observe(head);
+  $("#helpBtn").onclick = () => ctx.openWelcome();
+
   foot.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
