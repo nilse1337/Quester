@@ -110,7 +110,7 @@ export function createPlanner(data) {
 
   // Monsters that drop an item, best rate first; p is null when the rate is not known.
   const mobSources = (id) => {
-    const known = Object.entries(drops[id] || {}).sort((a, b) => b[1] - a[1]).map(([mob, p]) => ({ mob, p }));
+    const known = Object.entries(drops[id] || {}).sort((a, b) => b[1] - a[1]).map(([mob, p]) => ({ mob, p: p || null })); // 0: drops it, rate not known
     return known.length ? known : (GATHER[id]?.mobs || []).map((mob) => ({ mob, p: null }));
   };
 
