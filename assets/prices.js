@@ -10,7 +10,8 @@ export const tradeable = (id) => !String(id).startsWith("4031");
 
 export function priceOf(prices, world, id, name) {
   const r = tradeable(id) && prices?.w?.[world]?.[priceKey(name)];
-  if (!r || !(r[0] > 0)) return null;
+  // Nothing sold this week: only someone's asking price (Apples were listed for 90,000).
+  if (!r || !(r[0] > 0) || !(r[1] > 0)) return null;
   const [each, sales, listings, cozyId, basis] = r;
   return {
     each, sales, listings,

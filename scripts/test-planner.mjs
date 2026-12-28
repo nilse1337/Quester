@@ -75,6 +75,7 @@ const fake = { w: { zenith: { coconut: [120, 5, 9, 77, "s"], witchgrassleaf: [1,
 assert.equal(priceOf(fake, "zenith", "4000061", "Coconut").url, "https://cozy.markets/items/77?world=zenith");
 assert.equal(priceOf(fake, "zenith", "4031012", "Witchgrass Leaf"), null);
 assert.equal(priceOf(fake, "windia", "4000061", "Coconut"), null);
+assert.equal(priceOf({ w: { windia: { apple: [90000, 0, 11, 5, "l"] } } }, "windia", "2010001", "Apple"), null);
 assert.equal(priceOf(null, "windia", "4000061", "Coconut"), null);
 
 const req = P.requirements(all);
