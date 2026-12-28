@@ -531,7 +531,7 @@ function renderRoute() {
         <div class="acts">${acts}</div>
         ${via.length ? `<div class="pathline">via ${viaShown.map((v) => (v ? mapLink(v) : "…")).join(" → ")}</div>` : ""}
       </div><div class="sright"><button class="btn small stepdone" data-stepdone title="${isDone ? "Open this step again" : "Collapse this step"}">${isDone ? "↺ Undo" : "✔ Done"}</button>
-        <span class="stopmap" ${mapAttrs(s.map, [...npcsHere], via.length ? via[via.length - 1] : s.path?.[0])} title="Click to zoom in">${ctxRef.mapView(s.map, { fit: { w: 170, h: 120 }, min: 0.5, max: 2, hl: [...npcsHere] })}</span></div></li>`;
+        <span class="stopmap" ${mapAttrs(s.map, [...npcsHere], via.length ? via[via.length - 1] : s.path?.[0])} title="Open the map">${ctxRef.mapView(s.map, { fit: { w: 170, h: 120 }, min: 0.5, max: 2, hl: [...npcsHere], small: true })}</span></div></li>`;
     })
     .join("");
 }
@@ -604,7 +604,9 @@ function selectionChanged() {
 
 // ---- boot --------------------------------------------------------------------
 async function boot() {
-  data = await (await fetch("data/quester.json", { cache: "no-cache" })).json();
+  const read = async (file) => (await fetch(file, { cache: "no-cache" })).json();
+  const dcMapsLoad = read("data/maps.json").catch(() => ({ marks: {}, maps: {} })); // without it the maps are Quester's own
+  data = await read("data/quester.json");
   P = createPlanner(data);
   regionName = (r) => data.regions[r] || r || "Other";
   $("#dataInfo").textContent = `${data.quests.length} quests · data updated ${new Date(data.updated).toLocaleString()}`;
@@ -614,7 +616,7 @@ async function boot() {
   for (const id of [...done]) if (!P.qById.has(id)) done.delete(id);
 
   const ctx = {
-    data, P, state, selected, done, save, setSel, setDone, setLevel, selectionChanged, esc, fmt, $,
+    data, dcMaps: await dcMapsLoad, P, state, selected, done, save, setSel, setDone, setLevel, selectionChanged, esc, fmt, $,
     npcImg, mobIcon, itemIcon, mapLink, mapAttrs, mapName, minimap, regionName, isEvent, isRepeat, questTags,
     showQuest: questDialog,
   };
@@ -767,7 +769,6 @@ async function boot() {
       e.preventDefault();
       questDialog(info.dataset.info);
     }
-    if (e.target.closest("#questDlg .mapref")) $("#questDlg").close();
     const dn = e.target.closest("#page-route [data-done]");
     if (dn) {
       setDone([dn.dataset.done], true);

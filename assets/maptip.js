@@ -71,7 +71,7 @@ export function initMapTip(ctx) {
     const npcs = npcsByMap.get(id) || [];
     const mobs = mobsOn(id);
     return `<div class="mt-head"><b>${esc(m.n)}</b><span class="muted small">${esc(m.s || "")} · ${esc(regionName(m.r))}</span></div>
-      <div class="mt-map" title="Click to zoom in" data-zoomin>${ctx.mapView(id, { fit: { w: 560, h: 230, minH: 190 }, min: 1, max: 4, hl, from })}</div>
+      <div class="mt-map" title="Open the map" data-zoomin>${ctx.mapView(id, { fit: { w: 560, h: 230, minH: 190 }, min: 1, max: 4, hl, from })}</div>
       <div class="mt-body">
         <div class="mt-route">${routeBox(id)}</div>
         <div>
@@ -79,7 +79,7 @@ export function initMapTip(ctx) {
           ${mobs.length ? `<div class="mt-row"><span class="k">Monsters</span>${mobs.map((x) => `<span class="pill">${mobIcon(x)}${esc(data.mobs[x]?.name || x)} <small>Lv ${data.mobs[x]?.level ?? "?"}</small></span>`).join("")}</div>` : ""}
         </div>
       </div>
-      <div class="mt-foot muted small">Scroll the map to look around · click it to zoom in</div>`;
+      <div class="mt-foot muted small">Scroll the map to look around · click it for the whole map</div>`;
   }
 
   // ---- hover handling ----
@@ -135,7 +135,7 @@ export function initMapTip(ctx) {
   document.addEventListener("mouseover", (e) => {
     if (tip.contains(e.target)) return clearTimeout(closeT); // on the card: keep it
     const a = e.target.closest?.("[data-map]");
-    if (a && (a.closest("#mapDlg") || a.hasAttribute("data-notip"))) return;
+    if (a?.hasAttribute("data-notip")) return;
     const id = a?.dataset.map;
     if (id && id === cur && a === anchor) return clearTimeout(closeT);
     clearTimeout(openT);
@@ -154,7 +154,7 @@ export function initMapTip(ctx) {
   });
   window.addEventListener("scroll", () => !tip.hidden && close(), { passive: true });
   window.addEventListener("hashchange", close);
-  // clicking the card's map opens the zoomed viewer for the same map
+  // clicking the card's map opens the map window for the same map
   tip.addEventListener("click", (e) => {
     if (e.target.closest("[data-portal]")) return close(); // viewer opens via the global handler
     if (e.target.closest("[data-zoomin]")) {
