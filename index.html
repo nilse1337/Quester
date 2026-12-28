@@ -205,6 +205,18 @@
     </div>
     <div class="wnote">With Discord your quests are saved for good, on every device. Synced before? Log in and everything is there.</div>
   </dialog>
+  <button class="fbtab" id="feedbackBtn" title="Something wrong on Quester? Tell us"><span aria-hidden="true">💬</span> Feedback</button>
+  <dialog id="feedbackDlg" class="panel" aria-labelledby="fbTitle">
+    <div class="sethead"><h3 id="fbTitle">💬 Feedback</h3><button class="btn ghost" data-close title="Close" aria-label="Close">✕</button></div>
+    <form id="feedbackForm" novalidate>
+      <label for="fbPart">Part of the website</label>
+      <select id="fbPart"></select>
+      <label for="fbMsg">Problem</label>
+      <textarea id="fbMsg" rows="6" maxlength="2000" placeholder="What goes wrong, and what did you expect?"></textarea>
+      <div class="fbfoot"><span id="fbStatus" role="status"></span><button class="btn primary" id="fbSend">Send feedback</button></div>
+    </form>
+    <div id="fbDone" role="status" hidden><p><b>Thank you!</b> Your feedback has been sent.</p><button class="btn" data-close>Close</button></div>
+  </dialog>
   <dialog id="mapDlg" class="panel"></dialog>
   <div class="maptip" id="maptip" hidden></div>
   <div class="toast" id="doneToast" role="status" hidden><span id="doneToastText"></span><button class="btn small" id="doneToastUndo">↺ Undo</button></div>
