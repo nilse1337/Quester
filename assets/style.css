@@ -215,6 +215,33 @@ footer { border-top: 1px solid var(--line); padding: 16px 22px 26px; font-size: 
 .rwline.big b { font-size: 18px; }
 .rwitems { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
 .rwitems .icon { width: 20px; height: 20px; margin: 0; }
+button.pill { position: relative; cursor: pointer; }
+button.pill:hover, button.pill:focus-visible { border-color: var(--accent); }
+.pricepop { position: absolute; z-index: 5; left: calc(100% + 5px); top: 50%; translate: 0 -50%; padding: 2px 9px; border-radius: 8px; border: 1px solid var(--accent); background: var(--popbg, var(--panel)); color: var(--accent2); font-weight: 700; white-space: nowrap; pointer-events: none; transform-origin: 0 50%; animation: pricepop 3.4s both; }
+.pricepop.above { left: auto; right: 0; top: auto; bottom: calc(100% + 4px); translate: none; transform-origin: 100% 100%; }
+/* 0.2 s in, 3 s still, 0.2 s out */
+@keyframes pricepop { 0% { scale: .3; opacity: 0; } 4% { scale: 1.15; opacity: 1; } 6%, 94% { scale: 1; opacity: 1; } 97% { scale: 1.3; opacity: 1; } 100% { scale: 0; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pricepop { animation-name: pricefade; } @keyframes pricefade { 0%, 100% { opacity: 0; } 6%, 94% { opacity: 1; } } }
+
+/* item window: the stat block of damagecheck.it */
+#itemDlg { max-width: 440px; max-height: calc(100dvh - 24px); overflow: auto; }
+#itemDlg .mw-mark .icon { width: 44px; height: 44px; margin: 0; }
+#itemDlg p { margin: 0 0 14px; }
+.iw-kind { font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--qc) 70%, var(--text)); }
+.iw-from::first-letter { text-transform: uppercase; }
+.mstat { border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); padding: 12px 14px; margin: 0 0 14px; }
+.msmain, .msrows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; margin: 0; }
+.msmain:not(:last-child) { padding-bottom: 10px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.msmain > :only-child, .msrows .wide { grid-column: 1 / -1; }
+.mstat :is(span, dt) { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--muted); }
+.mstat svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
+.msmain b { display: block; font-size: 26px; line-height: 1.2; font-weight: 800; }
+.msmain b.sm { font-size: 17px; line-height: 1.35; }
+.msmain small { font-size: 12px; color: var(--muted); }
+.msmain .ok b { color: var(--good); } .msmain .near b { color: var(--warn); } .msmain .bad b { color: var(--bad); }
+.msrows > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 0; }
+.msrows dd { margin: 0; font-weight: 700; text-align: right; }
+.msrows .bad { color: var(--bad); }
 
 /* done quests */
 .qbtns { display: flex; gap: 8px; align-items: center; }
@@ -311,8 +338,8 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 
 /* map window: the one of damagecheck.it */
 #mapDlg { width: min(1104px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); overflow: auto; border-top-color: var(--c-route); }
-#mapDlg h4 { margin: 4px 0 8px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-#mapDlg h4 small { text-transform: none; letter-spacing: 0; font-weight: 500; }
+:is(#mapDlg, #itemDlg) h4 { margin: 4px 0 8px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+:is(#mapDlg, #itemDlg) h4 small { text-transform: none; letter-spacing: 0; font-weight: 500; }
 .mw-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; margin-bottom: 12px; }
 .mw-mark { display: grid; place-items: center; width: 64px; height: 64px; font-size: 28px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); }
 .mw-mark img { width: 52px; height: 52px; object-fit: contain; image-rendering: pixelated; }

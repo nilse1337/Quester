@@ -27,6 +27,7 @@ Everything is in `data/quester.json`:
 | quests, NPCs and where they stand, maps and portals, monsters | fixed in the file, collected from [MeowDB](https://meowdb.com/msclassic) in December 2026. Nothing downloads them again; change them by hand after a game patch |
 | drops | [damagecheck.it](https://damagecheck.it): `drops.json` (which monster drops what) and `mctdrops.json` (kills per drop, from Maple Classic Tracker), on top of the fixed chances in `data/drop-rates.json`. A drop without a known chance is shown without a percentage |
 | map window (`data/maps.json`) | taken over from damagecheck.it by `scripts/build-maps.mjs`; run it again when the maps change there. The map pictures and the numbers per hour ([Maple Classic Tracker](https://mapleclassictracker.app)) are loaded from damagecheck.it by the browser. Maps it lacks, such as Ossyria, use Quester's own data |
+| item window (`data/items.json`) | stats of the quest rewards, worked out by `scripts/build-items.mjs` from damagecheck.it's own code; run it again when items or quests change |
 | other pictures | [maplestory.io](https://maplestory.io) (Classic World data), loaded by the browser. The maps it lacks, mostly shops and Ossyria, are in `assets/maps/` |
 
 Items that no drop table covers (objects to break, jump quests, crafting, shops) are listed by hand in `assets/gather.js` with the maps to go to. Sources: [Hidden Street](https://www.hidden-street.net/classic) and [henesys.gg](https://henesys.gg).
@@ -59,7 +60,9 @@ The site expects the worker at `https://quester-auth.damagecheck.workers.dev` (`
 node scripts/build-data.mjs           # fetch the latest drops from damagecheck.it
 node scripts/test-drops.mjs           # checks for the drops and the data file
 node scripts/build-maps.mjs ../Damagecheck-test   # take the maps over from a checkout of Damagecheck-test
+node scripts/build-items.mjs ../Damagecheck-test  # the same for the stats in the item window
 node scripts/test-maps.mjs            # checks for the map window
+node scripts/test-items.mjs           # checks for the item window
 node scripts/test-planner.mjs         # sanity checks for the route planner
 node scripts/test-ocr-match.mjs       # checks for the quest-name matcher of the game scan
 node scripts/test-inventory.mjs       # checks for Sync quests
