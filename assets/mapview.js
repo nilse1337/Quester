@@ -75,7 +75,7 @@ export function initMapView(ctx) {
 
   // ---- map window -----------------------------------------------------------
   const dlg = $("#mapDlg");
-  let cur = null, spawns = true, names = false;
+  let cur = null, spawns = true, names = true; // on until someone turns them off
 
   const markIcon = (id) => {
     const m = marks[id] || marks[id.slice(0, 6)];
