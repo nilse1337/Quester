@@ -327,7 +327,7 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .bigmap.mini .npc { min-width: 26px; }
 .bigmap .npc img { width: 100%; }
 .bigmap .npc i { display: block; width: 9px; height: 9px; margin: auto; border-radius: 50%; background: #fbbf24; border: 2px solid #000a; }
-.bigmap .npc b { display: none; position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: 3px; padding: 1px 6px; border-radius: 6px; background: #000c; color: #fff; font-size: 11px; line-height: 1.4; white-space: nowrap; pointer-events: none; }
+.bigmap .npc b { display: none; position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: 3px; padding: 0 4px; border-radius: 5px; background: #000a; color: #fff; font-size: 10px; line-height: 1.4; white-space: nowrap; pointer-events: none; }
 .bigmap .npc:hover { z-index: 5; }
 .bigmap .npc:hover b, .bigmap.names .npc b, .bigmap .npc.hl b { display: block; }
 .bigmap .npc.hl { z-index: 4; min-width: 26px; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px #facc15); }
