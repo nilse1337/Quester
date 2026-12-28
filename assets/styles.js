@@ -6,6 +6,10 @@
   const STYLES = ["1", "2", "5", "6", "7", "8", "9", "10"];
   const get = (k) => { try { return localStorage.getItem("quester." + k); } catch { return null; } };
   const put = (k, v) => { try { localStorage.setItem("quester." + k, v); } catch {} };
+  // Christmas season, every year: 1 December until 1 January 10:00 on the visitor's own clock (the same rule as on damagecheck.it).
+  // In it everyone starts once on Christmas and can switch away; after it the button is gone and Christmas becomes style 1.
+  const xmasOn = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() === 1 && d.getHours() < 10);
+  const xmasYear = (d = new Date()) => String(d.getMonth() ? d.getFullYear() : d.getFullYear() - 1);
   let cur = STYLES.includes(get("style")) ? get("style") : "1", light = get("theme") === "light";
 
   // No graphics chip: the colours, but not the moving backgrounds. localStorage "quester.lite" = "1" / "0" forces it on / off.
@@ -20,6 +24,8 @@
       return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(r);
     } catch { return false; }
   })();
+
+  if (xmasOn() && get("xmas") !== xmasYear()) { put("xmas", xmasYear()); put("style", (cur = "9")); }
 
   let cv = null, raf = 0;
   const FONTS = {"9":"family=Chakra+Petch:wght@500;600;700&family=Russo+One", "10":"family=Lexend:wght@500;600;700;800", "2":"family=VT323&family=Space+Mono:wght@400;700", "5":"family=Cinzel:wght@600;800&family=Crimson+Text:wght@400;600;700", "8":"family=Bungee&family=Nunito:wght@500;700;800", "7":"family=Cinzel:wght@600;800&family=Nunito:wght@500;700;800", "6":"family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700"};
@@ -248,4 +254,12 @@
     apply();
   });
   apply();
+  const xmasEnd = () => {
+    if (xmasOn()) return;
+    clearInterval(xmasTimer);
+    box.querySelector('[data-st="9"]').remove();
+    if (cur === "9") { put("style", (cur = "1")); apply(); }
+  };
+  const xmasTimer = setInterval(xmasEnd, 60e3); // every minute: one long timer would run late on a computer that slept
+  xmasEnd();
 })();
