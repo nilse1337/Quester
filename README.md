@@ -10,7 +10,7 @@ Quest planner for **MapleStory Classic World**. Tick the quests you still want t
 - **First time** – a welcome, shown once, (as on damagecheck.it) leads straight to logging in with Discord and **Sync quests**. Until you have synced, **Get started!** stays in the header.
 - **Damage Check character** – after logging in with Discord, Quester takes your character over from [damagecheck.it](https://damagecheck.it): level and job are filled in, and **My Profile** shows its picture, stats and equipment. With several characters you pick which one Quester follows.
 - **Feedback** – the button on the left asks which part of the website it is about and what the problem is. It is kept with the damagecheck.it login Worker and read in its admin panel under **Requests → Quester**.
-- **Map cards** – hover any map name for its picture, the way there from the nearest town and the NPCs along the way.
+- **Map cards** – hover any map name for its picture, the way there from the nearest town and the NPCs along the way. Click it for the map window of damagecheck.it: the whole map with your NPC lit up, the connected maps around it, the monsters and their spawns, the NPCs, and the EXP and mesos per hour.
 
 Tick several quests and press **Mark done** in the bottom bar to finish them all at once. Done quests move to **Quests done** at the bottom of the list; undo them one by one under ⚙️ **Settings**.
 
@@ -26,7 +26,8 @@ Everything is in `data/quester.json`:
 | --- | --- |
 | quests, NPCs and where they stand, maps and portals, monsters | fixed in the file, collected from [MeowDB](https://meowdb.com/msclassic) in December 2026. Nothing downloads them again; change them by hand after a game patch |
 | drops | [damagecheck.it](https://damagecheck.it): `drops.json` (which monster drops what) and `mctdrops.json` (kills per drop, from Maple Classic Tracker), on top of the fixed chances in `data/drop-rates.json`. A drop without a known chance is shown without a percentage |
-| pictures | [maplestory.io](https://maplestory.io) (Classic World data), loaded by the browser. The maps it lacks, mostly shops and Ossyria, are in `assets/maps/` |
+| map window (`data/maps.json`) | taken over from damagecheck.it by `scripts/build-maps.mjs`; run it again when the maps change there. The map pictures and the numbers per hour ([Maple Classic Tracker](https://mapleclassictracker.app)) are loaded from damagecheck.it by the browser. Maps it lacks, such as Ossyria, use Quester's own data |
+| other pictures | [maplestory.io](https://maplestory.io) (Classic World data), loaded by the browser. The maps it lacks, mostly shops and Ossyria, are in `assets/maps/` |
 
 Items that no drop table covers (objects to break, jump quests, crafting, shops) are listed by hand in `assets/gather.js` with the maps to go to. Sources: [Hidden Street](https://www.hidden-street.net/classic) and [henesys.gg](https://henesys.gg).
 
@@ -57,6 +58,8 @@ The site expects the worker at `https://quester-auth.damagecheck.workers.dev` (`
 ```sh
 node scripts/build-data.mjs           # fetch the latest drops from damagecheck.it
 node scripts/test-drops.mjs           # checks for the drops and the data file
+node scripts/build-maps.mjs ../Damagecheck-test   # take the maps over from a checkout of Damagecheck-test
+node scripts/test-maps.mjs            # checks for the map window
 node scripts/test-planner.mjs         # sanity checks for the route planner
 node scripts/test-ocr-match.mjs       # checks for the quest-name matcher of the game scan
 node scripts/test-inventory.mjs       # checks for Sync quests

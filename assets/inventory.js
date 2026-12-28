@@ -13,6 +13,9 @@ export const JOBS = {
 const REPEATS = ["daily", "weekly", "repeatable", "event"];
 // Daily, weekly and event quests come back or were never offered, so they are never assumed done.
 export const isRecurring = (q) => q.flags.some((f) => REPEATS.includes(f));
+// Quests that only show up in the game after something Quester can't see, so they are never assumed done either:
+// "Mar" the Fairy and the Water of Life needs a pet that has turned back into a doll.
+export const HIDDEN = ["80000"];
 // Everyone starts as a Beginner, so Beginner quests are for every job.
 export const forJob = (q, job) => !q.jobs.length || q.jobs.includes("Beginner") || q.jobs.includes(JOBS[job]);
 
@@ -21,7 +24,7 @@ export const forJob = (q, job) => !q.jobs.length || q.jobs.includes("Beginner") 
 //   "complete"  up to the level and not in the log
 //   "level"     above the level: still open
 //   "chain"     can't be finished yet, because a quest before it is still open
-//   "recurring" / "job"   daily, weekly, event / for another job: left as it is
+//   "recurring" / "hidden" / "job"   daily, weekly, event / see HIDDEN / for another job: left as it is
 export function inventory(quests, { level, job, log }) {
   const byId = new Map(quests.map((q) => [q.id, q]));
   const inLog = new Set(log);
@@ -42,6 +45,7 @@ export function inventory(quests, { level, job, log }) {
     let s;
     if (inLog.has(q.id)) s = "log";
     else if (isRecurring(q)) s = "recurring";
+    else if (HIDDEN.includes(q.id)) s = "hidden";
     else if (!forJob(q, job)) s = "job";
     else if (proven.has(q.id)) s = "complete";
     else if (q.lv > level) s = "level";
