@@ -11,12 +11,26 @@
 // done there, plus a penalty for hunting somewhere while another quest that needs
 // the same monsters is still waiting to be picked up.
 
+import { GATHER } from "./gather.js";
+
 // Boats and other links that are not ordinary portals: [from, to, cost].
 const TRANSPORT = [
   ["000000060", "010000000", 4], // Southperry -> Lith Harbor (one way)
   ["010002090", "020000012", 5], // Ellinia Station -> Orbis Station
   ["020000012", "010002090", 5], // Orbis Station -> Ellinia Station
+  // Jump quests: an NPC lets you in, and one inside lets you out again.
+  ...[
+    ["010002000", "010002040", "010002041"], // Ellinia: Forest of Patience, step 1-2
+    ["010002000", "010002042", "010002044"], // step 3-5
+    ["010005000", "010005040", "010005041"], // Sleepywood: Deep Forest of Patience, step 1-2
+    ["010005000", "010005042", "010005043"], // step 3-4
+    ["010005000", "010005044", "010005046"], // step 5-7
+    ["010003060", "010003100", "010003102"], // Subway Ticketing Booth: construction site B1
+    ["010003060", "010003103", "010003105"], // B2
+    ["010003060", "010003106", "010003109"], // B3
+  ].flatMap(([town, first, last]) => [[town, first, 1], [last, town, 1]]),
 ];
+const UNKNOWN_RATE = 0.05; // assumed drop rate when only the monster is known
 const UNREACHABLE = 40; // cost when no path is known (e.g. return scroll / taxi)
 
 export function createPlanner(data) {
@@ -91,14 +105,27 @@ export function createPlanner(data) {
     for (const [i] of q.get) givenItems.add(i);
   }
 
-  // Returns Map(mapId -> {mobs:[mobId], rate}) for a need, or null if it cannot be hunted.
+  // Where an item comes from when no drop table has it (see gather.js), or null.
+  const gatherOf = (need) => (need.k === "item" && GATHER[need.id]) || null;
+
+  // Monsters that drop an item, best rate first; p is null when the rate is not known.
+  const mobSources = (id) => {
+    const known = Object.entries(drops[id] || {}).sort((a, b) => b[1] - a[1]).map(([mob, p]) => ({ mob, p: p || null })); // 0: drops it, rate not known
+    return known.length ? known : (GATHER[id]?.mobs || []).map((mob) => ({ mob, p: null }));
+  };
+
+  // Returns Map(mapId -> {mobs:[mobId], rate, gather, objs}) for a need, or null if it cannot be hunted.
+  // gather: the item is collected there without hunting; objs is how many objects give it (null: not known).
+  // Best map first.
   const needMapsCache = new Map();
   function needMaps(need) {
     const key = need.k + need.id;
     if (needMapsCache.has(key)) return needMapsCache.get(key);
     const out = new Map();
+    // Bosses can have a second id for the one that stands on the map (King Clang).
+    const sameName = (mob) => Object.keys(mobs).find((m) => mobs[m].name === mobs[mob]?.name && mobMaps.has(m));
     const add = (mob, p) => {
-      for (const [mapId, n] of mobMaps.get(String(mob)) || []) {
+      for (const [mapId, n] of mobMaps.get(String(mob)) || mobMaps.get(sameName(mob)) || []) {
         const e = out.get(mapId) || { mobs: [], rate: 0 };
         e.mobs.push(String(mob));
         e.rate += p * n;
@@ -106,8 +133,16 @@ export function createPlanner(data) {
       }
     };
     if (need.k === "mob") add(need.id, 1);
-    else for (const [mob, p] of Object.entries(drops[need.id] || {})) add(mob, p);
-    const r = out.size ? out : null;
+    else for (const { mob, p } of mobSources(need.id)) add(mob, p ?? UNKNOWN_RATE);
+    for (const [mapId, n] of Object.entries(gatherOf(need)?.maps || {})) {
+      if (!maps[mapId]) continue;
+      const e = out.get(mapId) || { mobs: [], rate: 0 };
+      e.objs = n;
+      e.gather = true;
+      e.rate += n || 1;
+      out.set(mapId, e);
+    }
+    const r = out.size ? new Map([...out].sort((a, b) => b[1].rate - a[1].rate)) : null;
     needMapsCache.set(key, r);
     return r;
   }
@@ -198,7 +233,7 @@ export function createPlanner(data) {
             const here = where?.get(cur);
             if (!here) continue;
             open.delete(i);
-            hunts.push({ q: id, need: q.need[i], mobs: here.mobs });
+            hunts.push({ q: id, need: q.need[i], mobs: here.mobs, gather: !!here.gather, objs: here.objs || null });
           }
         }
         if (hunts.length) {
@@ -345,14 +380,11 @@ export function createPlanner(data) {
     }
     const best = (n) =>
       [...(needMaps(n)?.entries() || [])]
-        .sort((a, b) => b[1].rate - a[1].rate)
         .slice(0, 3)
         .map(([map, e]) => ({ map, mobs: e.mobs }));
     for (const e of items.values()) {
-      e.sources = Object.entries(drops[e.id] || {})
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 4)
-        .map(([mob, p]) => ({ mob, p }));
+      e.sources = mobSources(e.id).slice(0, 4);
+      e.gather = gatherOf({ k: "item", id: e.id });
       e.maps = best({ k: "item", id: e.id });
     }
     for (const e of kills.values()) e.maps = best({ k: "mob", id: e.id });
@@ -362,5 +394,5 @@ export function createPlanner(data) {
     };
   }
 
-  return { plan, requirements, dist, path, needKind, needMaps, qById };
+  return { plan, requirements, dist, path, needKind, needMaps, gatherOf, mobSources, qById };
 }

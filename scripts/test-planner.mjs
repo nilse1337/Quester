@@ -3,6 +3,8 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { createPlanner } from "../assets/planner.js";
+import { GATHER } from "../assets/gather.js";
+import { priceOf } from "../assets/prices.js";
 
 const data = JSON.parse(await readFile(new URL("../data/quester.json", import.meta.url), "utf8"));
 const P = createPlanner(data);
@@ -50,6 +52,30 @@ const maple = normal.filter((q) => q.region === "MapleIsland").map((q) => q.id);
 const rm = P.plan(maple);
 console.log(`Maple Island ${maple.length} quests: ${rm.mapCount} stops, ${rm.totalMoves} map changes, skipped ${rm.skipped.length}`);
 assert.ok(rm.steps.every((s) => data.maps[s.map].r === "MapleIsland"), "left Maple Island");
+
+// 5. Items you collect by breaking objects: known maps, a place in Supplies and a stop in the route.
+for (const [id, g] of Object.entries(GATHER)) {
+  assert.ok(data.items[id], `gather item ${id} is not a quest item`);
+  for (const m of [...Object.keys(g.maps || {}), ...(g.at || [])]) assert.ok(data.maps[m], `gather map ${m} of ${id} unknown`);
+  for (const m of g.mobs || []) assert.ok(data.maps && data.mobs[m], `gather monster ${m} of ${id} unknown`);
+  if (g.maps || g.mobs) assert.ok(P.needMaps({ k: "item", id }), `gather item ${id} has no map`);
+}
+const herb = P.requirements(["10320"]).items.find((i) => i.name === "Witchgrass Leaf");
+assert.equal(herb.kind, "hunt");
+assert.equal(herb.maps.length, 3);
+const herbStop = P.plan(["10320"], { level: 50 }).steps.find((s) => s.actions.some((a) => a.t === "hunt" && a.list.some((h) => h.need.id === "4031012")));
+assert.ok(GATHER[4031012].maps[herbStop.map], "Witchgrass Leaf is collected on a swamp map");
+
+// 6. Only these quest items have no known source yet; a new name here needs a line in gather.js.
+const unknown = new Set(normal.flatMap((q) => q.need.filter((n) => ["other", "unknown"].includes(P.needKind(n)) && !P.gatherOf(n)).map((n) => n.nm)));
+console.log(`no known source: ${[...unknown].join(", ") || "none"}`);
+
+// 7. Prices: tradeable items only, link to the right world.
+const fake = { w: { zenith: { coconut: [120, 5, 9, 77, "s"], witchgrassleaf: [1, 1, 1, 1, "l"] } } };
+assert.equal(priceOf(fake, "zenith", "4000061", "Coconut").url, "https://cozy.markets/items/77?world=zenith");
+assert.equal(priceOf(fake, "zenith", "4031012", "Witchgrass Leaf"), null);
+assert.equal(priceOf(fake, "windia", "4000061", "Coconut"), null);
+assert.equal(priceOf(null, "windia", "4000061", "Coconut"), null);
 
 const req = P.requirements(all);
 console.log(`requirements: ${req.items.length} items, ${req.kills.length} monsters`);
