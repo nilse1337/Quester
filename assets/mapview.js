@@ -1,11 +1,11 @@
 // Map pictures with NPCs and portals drawn on them, a zoomable map viewer, and the
 // sizing logic shared by the hover card, the route and "Where am I?".
 //
-// NPC and portal positions come from MeowDB (maps[].np / maps[].p, world coordinates);
+// NPC and portal positions are in the data (maps[].np / maps[].p, world coordinates);
 // maps[].mm = [width, height, centreX, centreY] places them on the minimap picture.
 
 export function initMapView(ctx) {
-  const { data, esc, $, minimap, mapImgErr } = ctx;
+  const { data, esc, $, minimap } = ctx;
 
   const pos = (m, x, y) => {
     const [w, h, cx, cy] = m.mm;
@@ -37,7 +37,7 @@ export function initMapView(ctx) {
       }
     }
     const f = esc(JSON.stringify({ ...fit, min, max }));
-    return `<span class="mv ${labels ? "labels" : ""}" data-fit="${f}"><img alt="" src="${minimap(id)}" onload="__mvFit(this)" onerror="${mapImgErr(id, "this.closest('.mv').classList.add('none')")}">${marks}</span>`;
+    return `<span class="mv ${labels ? "labels" : ""}" data-fit="${f}"><img alt="" src="${minimap(id)}" onload="__mvFit(this)" onerror="this.closest('.mv').classList.add('none')">${marks}</span>`;
   }
 
   // Size the picture once it is loaded: as large as fits, within min..max times its size.

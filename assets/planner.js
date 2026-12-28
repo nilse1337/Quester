@@ -91,6 +91,15 @@ export function createPlanner(data) {
     for (const [i] of q.get) givenItems.add(i);
   }
 
+  // Chance that a monster drops an item. Unknown (0): as rare as the rarest known source of the
+  // item, so a source with a known better chance wins.
+  function dropChance(item, mob) {
+    const p = drops[item][mob];
+    if (p) return p;
+    const known = Object.values(drops[item]).filter(Boolean);
+    return known.length ? Math.min(...known) : 0.1;
+  }
+
   // Returns Map(mapId -> {mobs:[mobId], rate}) for a need, or null if it cannot be hunted.
   const needMapsCache = new Map();
   function needMaps(need) {
@@ -106,7 +115,7 @@ export function createPlanner(data) {
       }
     };
     if (need.k === "mob") add(need.id, 1);
-    else for (const [mob, p] of Object.entries(drops[need.id] || {})) add(mob, p);
+    else for (const mob of Object.keys(drops[need.id] || {})) add(mob, dropChance(need.id, mob));
     const r = out.size ? out : null;
     needMapsCache.set(key, r);
     return r;

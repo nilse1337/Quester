@@ -1,332 +1,70 @@
 #!/usr/bin/env node
-// Builds data/quester.json from meowdb (quests, NPCs, maps, monsters, drops),
-// damagecheck.it (confirmed drop rates) and maplestory.io (NPC image ids).
+// Refreshes the drops in data/quester.json from damagecheck.it.
 //
-// Usage: node scripts/build-data.mjs [--out data/quester.json] [--quick]
-//   --quick  skips the per-monster drop pages (useful while developing)
+// Quests, NPCs, maps and monsters in data/quester.json are fixed: nothing here downloads them again.
+// After a game patch they are changed by hand. Drops are worked out from:
+//   data/drop-rates.json       fixed drop chances, {itemId: {mobId: chance}}, 0 = drops it, chance not known
+//   damagecheck.it/drops.json     {m: {mobId: [[_, itemId, name, type, votes up, votes down], ...]}}: confirmed drops.
+//                              The votes say how sure a drop is, NOT how often it drops.
+//   damagecheck.it/mctdrops.json  {m: {mobId: {itemName: [1 confirmed / 0 likely, kills per drop or 0]}}}
+//
+// Usage: node scripts/build-data.mjs [--data data/quester.json]
 
-import { writeFile, readFile, mkdir } from "node:fs/promises";
-import { dirname } from "node:path";
+import { writeFile, readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
 
-const args = process.argv.slice(2);
-const OUT = args.includes("--out") ? args[args.indexOf("--out") + 1] : "data/quester.json";
-const QUICK = args.includes("--quick");
+const SITE = "https://damagecheck.it";
+const nameKey = (s) => s.trim().toLowerCase().replace(/’/g, "'");
 
-const MEOW = "https://meowdb.com";
-const UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+// Returns {itemId: {mobId: chance}} for the items quests need; chance 0 = not known.
+export function mergeDrops(data, rates, listed, tracker) {
+  const need = new Set(data.quests.flatMap((q) => q.need.filter((n) => n.k === "item").map((n) => n.id)));
+  const out = {};
+  const set = (item, mob, p) => {
+    if (!need.has(item) || !data.mobs[mob]) return;
+    const d = (out[item] ||= {});
+    d[mob] = p || d[mob] || 0;
+  };
+  for (const [item, mobs] of Object.entries(rates)) for (const [mob, p] of Object.entries(mobs)) set(item, mob, p);
+  for (const [mob, rows] of Object.entries(listed)) for (const r of rows) set(String(r[1]), mob, 0);
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function fetchText(url, { tries = 4, accept = "text/html" } = {}) {
-  let lastErr;
-  for (let i = 0; i < tries; i++) {
-    try {
-      const res = await fetch(url, { headers: { "User-Agent": UA, Accept: accept } });
-      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-      return await res.text();
-    } catch (e) {
-      lastErr = e;
-      await sleep(1000 * 2 ** i);
+  // The tracker only has names. A name that several quest items share says nothing about one of them,
+  // unless this monster is already known to drop exactly one of those.
+  const byName = {};
+  for (const id of need) (byName[nameKey(data.items[id] || "")] ||= []).push(id);
+  for (const [mob, items] of Object.entries(tracker))
+    for (const [name, [sure, kills]] of Object.entries(items)) {
+      const ids = byName[nameKey(name)] || [];
+      const known = ids.filter((id) => out[id]?.[mob] != null);
+      const id = known.length === 1 ? known[0] : ids.length === 1 ? ids[0] : null;
+      // "Likely" alone is not enough to add a drop, as on damagecheck.it itself.
+      if (id && (sure || known.length)) set(id, mob, kills ? Number((1 / kills).toFixed(5)) : 0);
     }
-  }
-  throw new Error(`GET ${url} failed: ${lastErr?.message}`);
-}
-const fetchJson = async (url) => JSON.parse(await fetchText(url, { accept: "application/json" }));
-
-// Next.js app-router pages ship their data as self.__next_f.push([1,"..."]) chunks.
-function rscPayload(html) {
-  const re = /self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)/g;
-  let out = "";
-  for (const m of html.matchAll(re)) out += JSON.parse(`"${m[1]}"`);
-  return out;
-}
-// Returns the JSON value that directly follows `"key":` (first occurrence after `from`).
-function jsonAfter(text, key, from = 0) {
-  const needle = `"${key}":`;
-  const i = text.indexOf(needle, from);
-  if (i < 0) return undefined;
-  return parseJsonAt(text, i + needle.length);
-}
-function parseJsonAt(text, start) {
-  const open = text[start];
-  const close = open === "[" ? "]" : open === "{" ? "}" : null;
-  if (!close) throw new Error(`expected [ or { at ${start}`);
-  let depth = 0, inStr = false;
-  for (let j = start; j < text.length; j++) {
-    const c = text[j];
-    if (inStr) {
-      if (c === "\\") j++;
-      else if (c === '"') inStr = false;
-    } else if (c === '"') inStr = true;
-    else if (c === "[" || c === "{") depth++;
-    else if (c === "]" || c === "}") {
-      if (--depth === 0) return JSON.parse(text.slice(start, j + 1));
-    }
-  }
-  throw new Error("unterminated JSON");
+  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a - b));
 }
 
-async function pool(items, n, fn) {
-  const out = new Array(items.length);
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: n }, async () => {
-      while (next < items.length) {
-        const i = next++;
-        out[i] = await fn(items[i], i);
-      }
-    })
-  );
-  return out;
+async function getDrops(file) {
+  const res = await fetch(`${SITE}/${file}`);
+  if (!res.ok) throw new Error(`${file}: ${res.status}`);
+  const { m } = await res.json();
+  if (!m || Object.keys(m).length < 40) throw new Error(`${file} looks wrong`);
+  return m;
 }
-
-const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const REGION_NAMES = {
-  MapleIsland: "Maple Island",
-  VictoriaIsland: "Victoria Island",
-  Ossyria: "Ossyria",
-  Event: "Event",
-  Other: "Other",
-};
 
 async function main() {
-  const log = (...a) => console.error("[build]", ...a);
-
-  // ---- quests --------------------------------------------------------------
-  log("quests");
-  const qHtml = await fetchText(`${MEOW}/msclassic/quest-tracker/all`);
-  const qText = rscPayload(qHtml);
-  const rawQuests = jsonAfter(qText, "quests");
-  const startNpcIds = jsonAfter(qText, "startNpcIds") || {};
-  const buildId = (qHtml.match(/<!--([A-Za-z0-9_-]{10,})-->/) || [])[1] || null;
-  if (!Array.isArray(rawQuests) || rawQuests.length < 50) throw new Error("quest list looks wrong");
-
-  // ---- npcs ----------------------------------------------------------------
-  log("npcs");
-  const rawNpcs = jsonAfter(rscPayload(await fetchText(`${MEOW}/msclassic/npcs`)), "npcs");
-
-  // ---- maps + spawns -------------------------------------------------------
-  log("maps");
-  const rawMaps = await fetchJson(`${MEOW}/_data/maps.json`);
-  const spawnData = await fetchJson(`${MEOW}/_data/maps/mob-spawns.json`);
-
-  // ---- monsters + drops ----------------------------------------------------
-  log("monsters");
-  const rawMobs = jsonAfter(rscPayload(await fetchText(`${MEOW}/msclassic/monsters`)), "monsters");
-  const mobs = {};
-  for (const m of rawMobs) mobs[m.id] = { name: m.display || m.name, level: m.level };
-  for (const [id, m] of Object.entries(spawnData.mobs || {}))
-    mobs[id] ||= { name: m.name, level: m.level };
-
-  const drops = {}; // gmsItemId -> { mobId -> probability (0..1) }
-  const addDrop = (item, mob, p) => {
-    const d = (drops[item] ||= {});
-    d[mob] = Math.max(d[mob] || 0, p);
-  };
-  if (!QUICK) {
-    const ids = Object.keys(mobs);
-    let done = 0;
-    await pool(ids, 4, async (id) => {
-      try {
-        const t = rscPayload(await fetchText(`${MEOW}/msclassic/monsters/${id}`));
-        const i = t.indexOf('"reference":{');
-        if (i >= 0) {
-          const ref = parseJsonAt(t, i + '"reference":'.length);
-          for (const r of ref.rows || []) addDrop(String(r.iconKey ?? r.sourceItemId), id, r.probability || 0);
-        }
-      } catch (e) {
-        log(`monster ${id}: ${e.message}`);
-      }
-      if (++done % 25 === 0) log(`  ${done}/${ids.length}`);
-      await sleep(150);
-    });
-  }
-  // Confirmed in-game drop rates collected by damagecheck.it.
-  try {
-    const dc = await fetchJson("https://damagecheck.it/drops.json");
-    for (const [mob, rows] of Object.entries(dc.m || {}))
-      for (const r of rows) addDrop(String(r[1]), mob, (r[4] || 0) / 100);
-  } catch (e) {
-    log(`damagecheck drops skipped: ${e.message}`);
-  }
-
-  // ---- maps (compact) ------------------------------------------------------
-  const maps = {};
-  for (const m of rawMaps) {
-    maps[m.id] = {
-      n: m.name.trim(),
-      s: m.streetName,
-      r: m.region,
-      t: m.isTown ? 1 : 0,
-      a: [...new Set((m.connectedMaps || []).map((c) => c.mapId))],
-      m: [],
-    };
-    // Minimap placement (world size and centre) so NPCs and portals can be drawn on the picture.
-    if (m.minimapWidth && m.minimapHeight)
-      maps[m.id].mm = [m.minimapWidth, m.minimapHeight, m.miniMapCenterX || 0, m.miniMapCenterY || 0];
-    // Every NPC standing on the map, with its position: [name, x, y]
-    if (m.npcs?.length) maps[m.id].np = m.npcs.map((n) => [String(n.name).trim(), n.x, n.y]);
-    // Portals to other maps: [x, y, toMapId]
-    const seenP = new Set();
-    const ps = (m.portals || []).filter((p) => p.toMapId && p.toMapId !== m.id && !seenP.has(p.toMapId) && seenP.add(p.toMapId));
-    if (ps.length) maps[m.id].p = ps.map((p) => [p.x, p.y, p.toMapId]);
-  }
-  for (const sm of spawnData.maps || []) {
-    if (!maps[sm.id]) maps[sm.id] = { n: sm.name, s: sm.street, r: sm.region, t: 0, a: [], m: [] };
-    maps[sm.id].m = sm.spawns; // [[mobId, count]]
-  }
-  for (const m of rawMaps)
-    if (!maps[m.id].m.length && m.monsters?.length)
-      maps[m.id].m = m.monsters.map((x) => [Number(x.id), x.count]);
-
-  // ---- npcs (compact) + images from maplestory.io ---------------------------
-  log("maplestory.io npc ids");
-  let gmsNpcs = [];
-  try {
-    gmsNpcs = await fetchJson("https://maplestory.io/api/GMS/83/npc");
-  } catch (e) {
-    log(`maplestory.io npc list skipped: ${e.message}`);
-  }
-  const byName = new Map();
-  for (const n of gmsNpcs) {
-    if (!n?.name) continue;
-    const k = n.name.trim().toLowerCase();
-    if (!byName.has(k)) byName.set(k, []);
-    byName.get(k).push(n.id);
-  }
-  const npcs = {};
-  const questNpcNames = new Set(rawQuests.flatMap((q) => [q.npc, q.completeNpc].filter(Boolean)));
-  await pool(
-    rawNpcs.filter((n) => questNpcNames.has(n.name) || n.quests?.length || n.turnInQuests?.length),
-    4,
-    async (n) => {
-      const mapIds = (n.maps || []).map((m) => m.mapId).filter((id) => maps[id]);
-      let gms = null;
-      const cands = (byName.get(n.name.trim().toLowerCase()) || []).filter((id) => id < 9000000);
-      const all = byName.get(n.name.trim().toLowerCase()) || [];
-      if (cands.length === 1) gms = cands[0];
-      else if (cands.length > 1) {
-        // Prefer the candidate whose map name matches one of meowdb's maps for this NPC.
-        const want = new Set((n.maps || []).map((m) => m.mapName?.trim().toLowerCase()));
-        for (const id of cands) {
-          try {
-            const d = await fetchJson(`https://maplestory.io/api/GMS/83/npc/${id}`);
-            if ((d.foundAt || []).some((f) => want.has(f.name?.trim().toLowerCase()))) {
-              gms = id;
-              break;
-            }
-          } catch {}
-        }
-        gms ??= cands[0];
-      } else if (all.length) gms = all[0];
-      npcs[n.name] = {
-        id: n.id,
-        maps: mapIds,
-        img: gms ? `https://maplestory.io/api/GMS/83/npc/${gms}/icon` : `${MEOW}/msclassic/npcs/${slug(n.name)}.webp`,
-        alt: `${MEOW}/msclassic/npcs/${slug(n.name)}.webp`,
-      };
-    }
-  );
-
-  // ---- quests (compact) ----------------------------------------------------
-  const items = {};
-  const quests = rawQuests.map((q) => {
-    const need = [];
-    for (const n of q.need || []) {
-      if (n.mobId != null) need.push({ k: "mob", id: String(n.mobId), c: n.count, nm: n.name.replace(/^Defeat\s+/i, "") });
-      else if (n.itemId != null) {
-        const id = String(n.itemId);
-        items[id] = n.name;
-        need.push({ k: "item", id, c: n.count, nm: n.name, take: n.takenCount ? 1 : 0 });
-      }
-    }
-    for (const it of [...(q.get || []), ...(q.acceptItems || [])]) items[String(it.itemId)] ||= it.name;
-    const npcName = q.npc;
-    const npcRec = npcs[npcName];
-    const region = npcRec?.maps?.[0] ? maps[npcRec.maps[0]]?.r : null;
-    const flags = [];
-    if (q.isDaily) flags.push("daily");
-    if (q.isWeekly) flags.push("weekly");
-    if (q.isRepeatable) flags.push("repeatable");
-    if (q.area === 99 || q.area === 100 || /^\[event\]/i.test(q.name) || q.endDate) flags.push("event");
-    if (q.citizenshipReq) flags.push("citizen");
-    return {
-      id: q.id,
-      name: q.name.trim(),
-      chain: q.parent && q.parent !== q.name ? q.parent.trim() : null,
-      npc: npcName,
-      end: q.completeNpc || npcName,
-      lv: q.levelMin || 0,
-      region: region || "Other",
-      exp: q.exp || 0,
-      meso: q.mesos || 0,
-      fame: q.fame || 0,
-      jobs: q.jobReq || [],
-      pre: q.requiresAll || (q.requires ? [q.requires] : []),
-      need,
-      give: (q.acceptItems || []).map((i) => String(i.itemId)),
-      get: (q.get || []).map((i) => [String(i.itemId), i.count]),
-      flags,
-      desc: (q.description || "").split("\n")[0].slice(0, 240),
-    };
-  });
-
-  // ---- item icons ------------------------------------------------------------
-  // Classic World item ids differ from GMS ids (4000008 is Pig's Head in Classic but
-  // Charm of the Undead in GMS), so match items to maplestory.io by name instead.
-  // Items with no GMS match have no entry and show MeowDB's own icon in the browser.
-  log("maplestory.io item names");
-  const icons = {};
-  try {
-    const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    const byName = {};
-    for (const it of await fetchJson("https://maplestory.io/api/GMS/83/item?count=100000")) (byName[norm(it.name)] ||= []).push(it.id);
-    for (const [id, name] of Object.entries(items)) {
-      // Same item type (first digit: equip/use/setup/etc) and the closest id wins, so "Leaf"
-      // the etc item does not get the icon of a face accessory that is also called "Leaf".
-      const pick = (byName[norm(name)] || [])
-        .filter((g) => String(g)[0] === id[0])
-        .sort((a, b) => Math.abs(a - id) - Math.abs(b - id))[0];
-      if (pick) icons[id] = String(pick);
-    }
-  } catch (e) {
-    log(`maplestory.io item list skipped: ${e.message}`);
-  }
-
-  // Only keep drop info for items quests need.
-  const needItems = new Set(quests.flatMap((q) => q.need.filter((n) => n.k === "item").map((n) => n.id)));
-  const itemDrops = {};
-  for (const id of needItems) if (drops[id]) itemDrops[id] = drops[id];
-
-  const data = {
-    updated: new Date().toISOString(),
-    source: { meowdbBuild: buildId },
-    regions: REGION_NAMES,
-    quests,
-    npcs,
-    maps,
-    mobs,
-    items,
-    icons,
-    drops: itemDrops,
-  };
-
+  const args = process.argv.slice(2);
+  const file = args.includes("--data") ? args[args.indexOf("--data") + 1] : "data/quester.json";
+  const data = JSON.parse(await readFile(file, "utf8"));
+  const rates = JSON.parse(await readFile(new URL("../data/drop-rates.json", import.meta.url), "utf8"));
+  const drops = mergeDrops(data, rates, await getDrops("drops.json"), await getDrops("mctdrops.json"));
   // Keep the old timestamp when nothing changed, so the daily job only commits real changes.
-  try {
-    const prev = JSON.parse(await readFile(OUT, "utf8"));
-    const strip = (d) => JSON.stringify({ ...d, updated: null, source: null });
-    if (strip(prev) === strip(data)) {
-      log("no data changes");
-      return;
-    }
-  } catch {}
-  await mkdir(dirname(OUT), { recursive: true });
-  await writeFile(OUT, JSON.stringify(data));
-  log(`wrote ${OUT}: ${quests.length} quests, ${Object.keys(npcs).length} npcs, ${Object.keys(maps).length} maps, ${Object.keys(itemDrops).length}/${needItems.size} quest items with drops`);
+  if (JSON.stringify(drops) === JSON.stringify(data.drops)) return console.log("no drop changes");
+  await writeFile(file, JSON.stringify({ ...data, updated: new Date().toISOString(), drops }));
+  console.log(`wrote ${file}: drops for ${Object.keys(drops).length} quest items`);
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+if (import.meta.url === pathToFileURL(process.argv[1] || "").href)
+  main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });

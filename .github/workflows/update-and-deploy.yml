@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       refresh:
-        description: "Fetch fresh data from MeowDB"
+        description: "Fetch the latest drops from damagecheck.it"
         type: boolean
         default: true
 
@@ -31,7 +31,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Fetch latest quest data
+      - name: Fetch latest drops
         id: data
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh)
         continue-on-error: true
@@ -39,11 +39,12 @@ jobs:
 
       - name: Warn when the data could not be fetched
         if: steps.data.outcome == 'failure'
-        run: echo "::warning::Could not fetch fresh data from MeowDB. The site is deployed with the data already in the repository."
+        run: echo "::warning::Could not fetch fresh drops from damagecheck.it. The site is deployed with the data already in the repository."
 
       - name: Check the planner
         run: |
           node scripts/test-planner.mjs
+          node scripts/test-drops.mjs
           node scripts/test-ocr-match.mjs
           node scripts/test-inventory.mjs
           node scripts/test-gameui.mjs
@@ -57,20 +58,9 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add data/
-            git commit -m "Update quest data"
+            git commit -m "Update drops"
             git push
           fi
-
-      - name: Restore map and monster pictures
-        uses: actions/cache@v4
-        with:
-          path: img
-          key: img-${{ hashFiles('data/quester.json') }}
-          restore-keys: img-
-
-      - name: Download new map and monster pictures
-        continue-on-error: true
-        run: node scripts/fetch-images.mjs
 
       - uses: actions/configure-pages@v5
 
