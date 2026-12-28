@@ -28,6 +28,8 @@ The site is static (plain HTML, CSS and JavaScript) and runs on GitHub Pages.
 | [damagecheck.it](https://damagecheck.it) `drops.json` | confirmed in-game drop rates |
 | [maplestory.io](https://maplestory.io) | NPC and item images |
 
+Items that come from breaking objects instead of from monsters (Witchgrass Leaf, Coconut, ...) are listed by hand in `assets/gather.js`, with the maps they stand on. Sources: [henesys.gg](https://henesys.gg) and [NiaDB](https://meowdb.com/msclassic).
+
 Map pictures and monster sprites are copied from MeowDB into `img/` by `scripts/fetch-images.mjs` when the site is deployed (not committed; MeowDB blocks some browsers from loading them directly).
 
 The GitHub Action in `.github/workflows/update-and-deploy.yml` runs the script every day, commits the data when anything changed (for example after a game patch) and deploys the site. To refresh right after a patch, open **Actions → Update data and deploy → Run workflow**.

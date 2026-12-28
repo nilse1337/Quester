@@ -11,6 +11,8 @@
 // done there, plus a penalty for hunting somewhere while another quest that needs
 // the same monsters is still waiting to be picked up.
 
+import { GATHER } from "./gather.js";
+
 // Boats and other links that are not ordinary portals: [from, to, cost].
 const TRANSPORT = [
   ["000000060", "010000000", 4], // Southperry -> Lith Harbor (one way)
@@ -91,7 +93,11 @@ export function createPlanner(data) {
     for (const [i] of q.get) givenItems.add(i);
   }
 
-  // Returns Map(mapId -> {mobs:[mobId], rate}) for a need, or null if it cannot be hunted.
+  // Object you break to get an item (see gather.js), or null.
+  const gatherOf = (need) => (need.k === "item" && GATHER[need.id]) || null;
+
+  // Returns Map(mapId -> {mobs:[mobId], rate, objs}) for a need, or null if it cannot be hunted.
+  // objs is the number of breakable objects on the map that give the item. Best map first.
   const needMapsCache = new Map();
   function needMaps(need) {
     const key = need.k + need.id;
@@ -107,7 +113,14 @@ export function createPlanner(data) {
     };
     if (need.k === "mob") add(need.id, 1);
     else for (const [mob, p] of Object.entries(drops[need.id] || {})) add(mob, p);
-    const r = out.size ? out : null;
+    for (const [mapId, n] of Object.entries(gatherOf(need)?.maps || {})) {
+      if (!maps[mapId]) continue;
+      const e = out.get(mapId) || { mobs: [], rate: 0 };
+      e.objs = n;
+      e.rate += n;
+      out.set(mapId, e);
+    }
+    const r = out.size ? new Map([...out].sort((a, b) => b[1].rate - a[1].rate)) : null;
     needMapsCache.set(key, r);
     return r;
   }
@@ -198,7 +211,7 @@ export function createPlanner(data) {
             const here = where?.get(cur);
             if (!here) continue;
             open.delete(i);
-            hunts.push({ q: id, need: q.need[i], mobs: here.mobs });
+            hunts.push({ q: id, need: q.need[i], mobs: here.mobs, objs: here.objs || 0 });
           }
         }
         if (hunts.length) {
@@ -345,7 +358,6 @@ export function createPlanner(data) {
     }
     const best = (n) =>
       [...(needMaps(n)?.entries() || [])]
-        .sort((a, b) => b[1].rate - a[1].rate)
         .slice(0, 3)
         .map(([map, e]) => ({ map, mobs: e.mobs }));
     for (const e of items.values()) {
@@ -353,6 +365,7 @@ export function createPlanner(data) {
         .sort((a, b) => b[1] - a[1])
         .slice(0, 4)
         .map(([mob, p]) => ({ mob, p }));
+      e.gather = gatherOf({ k: "item", id: e.id });
       e.maps = best({ k: "item", id: e.id });
     }
     for (const e of kills.values()) e.maps = best({ k: "mob", id: e.id });
@@ -362,5 +375,5 @@ export function createPlanner(data) {
     };
   }
 
-  return { plan, requirements, dist, path, needKind, needMaps, qById };
+  return { plan, requirements, dist, path, needKind, needMaps, gatherOf, qById };
 }

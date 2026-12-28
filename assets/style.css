@@ -154,6 +154,9 @@ main { max-width: 1280px; margin: 0 auto; padding: 8px 22px 40px; }
 .act.accept .verb { color: var(--accent2); }
 .act.turnin .verb { color: var(--good); }
 .act.hunt .verb { color: #f87171; }
+.act.gather .verb { color: var(--good); }
+.src .gather { display: inline-block; }
+.src .gather::first-letter { text-transform: uppercase; }
 .verb { font-weight: 800; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; min-width: 62px; }
 .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 2px 8px 2px 4px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); white-space: nowrap; }
 .pill img { width: 20px; height: 20px; object-fit: contain; image-rendering: pixelated; }

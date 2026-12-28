@@ -95,6 +95,9 @@ function npcImg(name, cls = "npcimg") {
   return `<span class="${cls}"><img loading="lazy" alt="${esc(name)}" src="${esc(n.img)}" onerror="if(this.dataset.f){this.replaceWith('❔')}else{this.dataset.f=1;this.src='${esc(n.alt)}'}"></span>`;
 }
 const mapName = (id) => data.maps[id]?.n || "?";
+// "break Witch's Herb (stand on its left side, 3 hits)"
+const gatherText = (g) => `break ${esc(g.from)}${g.tip ? ` (${esc(g.tip)})` : ""}`;
+
 // A map name that shows directions on hover and opens "Where am I?" on click.
 // hl: NPC names to light up on the map, from: the map you come from (its portal is lit up).
 const mapAttrs = (id, hl = [], from = null) =>
@@ -396,9 +399,10 @@ function questDialog(id) {
     ? `<ul>${q.need
         .map((n) => {
           const k = P.needKind(n);
+          const g = P.gatherOf(n);
           const icon = n.k === "item" ? itemIcon(n.id) : mobIcon(n.id);
           const where = [...(P.needMaps(n)?.keys() || [])].slice(0, 3).map((m) => mapLink(m)).join(", ");
-          return `<li>${icon}${n.c}× ${esc(n.nm)}<span class="muted">${kindLabel[k] || ""}${where ? ` — ${where}` : ""}</span></li>`;
+          return `<li>${icon}${n.c}× ${esc(n.nm)}<span class="muted">${g ? ` — ${gatherText(g)}` : kindLabel[k] || ""}${where ? ` — ${where}` : ""}</span></li>`;
         })
         .join("")}</ul>`
     : `<p class="muted">No items or monsters needed.</p>`;
@@ -431,7 +435,7 @@ function renderRoute() {
     return;
   }
   const r = P.plan(ids, { level: state.level, levelMode: state.levelMode, start: state.start || null });
-  const hunts = r.steps.reduce((n, s) => n + s.actions.filter((a) => a.t === "hunt").length, 0);
+  const hunts = r.steps.reduce((n, s) => n + s.actions.filter((a) => a.t === "hunt" && a.list.some((h) => !h.objs)).length, 0);
   const regionsVisited = new Set(r.steps.map((s) => data.maps[s.map]?.r)).size;
   $("#routeSummary").innerHTML = [
     ["Quests", fmt(ids.length - r.skipped.length), `${r.skipped.length} could not be planned`, "var(--c-quests)"],
@@ -477,17 +481,28 @@ function renderRoute() {
             return `<div class="act ${a.t}"><span class="ico">${a.t === "accept" ? "❗" : "✅"}</span><span class="verb">${a.t === "accept" ? "Accept" : "Turn in"}</span>${qa(a.q)} <span class="muted">${a.t === "accept" ? "from" : "to"} ${esc(who || "—")}</span>${a.t === "turnin" ? `<button class="btn small ghost" data-done="${a.q}" title="Mark this quest as done: it leaves the route">✔ Quest done</button>` : ""}</div>`;
           }
           // Merge hunts: kills of the same monster count once; items add up.
-          const kills = new Map(), items = new Map();
+          const kills = new Map(), items = new Map(), gather = new Map();
           for (const h of a.list) {
-            if (h.need.k === "mob") kills.set(h.need.id, Math.max(kills.get(h.need.id) || 0, h.need.c));
+            if (h.objs) gather.set(h.need.id, { c: (gather.get(h.need.id)?.c || 0) + h.need.c, need: h.need, objs: h.objs });
+            else if (h.need.k === "mob") kills.set(h.need.id, Math.max(kills.get(h.need.id) || 0, h.need.c));
             else items.set(h.need.id, { c: (items.get(h.need.id)?.c || 0) + h.need.c, nm: h.need.nm, mobs: h.mobs });
           }
           const pills = [
             ...[...kills].map(([id, c]) => `<span class="pill">${mobIcon(id)}${c}× ${esc(data.mobs[id]?.name || id)}</span>`),
             ...[...items].map(([id, e]) => `<span class="pill">${itemIcon(id)}${e.c}× ${esc(e.nm)} <small>from ${esc(e.mobs.map((x) => data.mobs[x]?.name || x).join(" / "))}</small></span>`),
           ];
-          const qs = [...new Set(a.list.map((h) => h.q))];
-          return `<div class="act hunt"><span class="ico">⚔️</span><span class="verb">Hunt</span>${pills.join(" ")} <span class="muted">for ${qs.length} quest${qs.length > 1 ? "s" : ""}</span></div>`;
+          const forQuests = (list) => {
+            const n = new Set(list.map((h) => h.q)).size;
+            return `<span class="muted">for ${n} quest${n > 1 ? "s" : ""}</span>`;
+          };
+          const gathers = [...gather].map(([id, e]) => {
+            const more = [...P.needMaps(e.need).keys()].filter((x) => x !== s.map).slice(0, 3);
+            return `<div class="act gather"><span class="ico">🌿</span><span class="verb">Collect</span><span class="pill">${itemIcon(id)}${e.c}× ${esc(e.need.nm)}</span> <span class="muted">${gatherText(P.gatherOf(e.need))} · ${e.objs} on this map${more.length ? `, more on ${more.map((x) => mapLink(x)).join(", ")}` : ""}</span></div>`;
+          });
+          const hunt = pills.length
+            ? `<div class="act hunt"><span class="ico">⚔️</span><span class="verb">Hunt</span>${pills.join(" ")} ${forQuests(a.list.filter((h) => !h.objs))}</div>`
+            : "";
+          return hunt + gathers.join("");
         })
         .join("");
       const faces = [...npcsHere].map((n) => `<span class="face" title="${esc(n)}">${npcImg(n, "npcmini")}<small>${esc(n)}</small></span>`).join("");
@@ -514,7 +529,8 @@ function renderSupplies() {
     if (e.kind === "other") return "Buy, craft or other source";
     const mobs = e.sources.map((s) => `${esc(data.mobs[s.mob]?.name || s.mob)} (${(s.p * 100).toFixed(s.p < 0.01 ? 2 : 1)}%)`).join(", ");
     const maps = e.maps.map((m) => mapLink(m.map)).join(", ");
-    return `${mobs}${maps ? `<br>Best maps: ${maps}` : ""}`;
+    const from = [mobs, e.gather && `<span class="gather">${gatherText(e.gather)}</span>`].filter(Boolean).join("<br>");
+    return `${from}${maps ? `<br>Best maps: ${maps}` : ""}`;
   };
   $("#itemTable").innerHTML = req.items.length
     ? `<tr><th>Item</th><th style="text-align:right">Total</th><th>Where</th></tr>` +
