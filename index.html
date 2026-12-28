@@ -220,7 +220,7 @@
     <form id="feedbackForm" novalidate>
       <label for="fbPart">Part of the website</label>
       <select id="fbPart"></select>
-      <label for="fbMsg">Problem</label>
+      <label for="fbMsg" id="fbMsgLabel">Problem</label>
       <textarea id="fbMsg" rows="6" maxlength="2000" placeholder="What goes wrong, and what did you expect?"></textarea>
       <div class="fbfoot"><span id="fbStatus" role="status"></span><button class="btn primary" id="fbSend">Send feedback</button></div>
     </form>
@@ -230,9 +230,40 @@
   <div class="maptip" id="maptip" hidden></div>
   <div class="toast" id="doneToast" role="status" hidden><span id="doneToastText"></span><button class="btn small" id="doneToastUndo">↺ Undo</button></div>
 
-  <footer>
-    <div><b>Quester</b> · <span id="dataInfo">loading data…</span></div>
-    <div class="muted">Fan-made tool, not affiliated with Nexon. MapleStory is a trademark of Nexon.</div>
+  <dialog id="aboutDlg" class="panel" aria-labelledby="aboutTitle">
+    <div class="sethead"><h3 id="aboutTitle">About &amp; credits</h3><button class="btn ghost" data-close title="Close" aria-label="Close">✕</button></div>
+    <p>Quester is a free fan-made quest planner for <b>MapleStory Classic World</b>. Pick your quests, see everything they need and follow the route with the fewest map changes.</p>
+    <p>Made by <b>Tijgertje123</b> (Windia), who also makes <a href="https://damagecheck.it" target="_blank" rel="noopener">damagecheck.it</a>.</p>
+    <ul>
+      <li><b>Quests, NPCs, maps and monsters</b>: <a href="https://meowdb.com" target="_blank" rel="noopener">NiaDB</a> (MeowDB)</li>
+      <li><b>Kills per drop, EXP and mesos per hour</b>: <a href="https://mapleclassictracker.app" target="_blank" rel="noopener">Maple Classic Tracker</a></li>
+      <li><b>Free Market prices</b>: Cozy Markets</li>
+      <li><b>Where to gather other items</b>: Hidden Street and henesys.gg</li>
+      <li><b>Pictures</b>: maplestory.io</li>
+    </ul>
+  </dialog>
+  <dialog id="legalDlg" class="panel" aria-labelledby="legalTitle">
+    <div class="sethead"><h3 id="legalTitle">Disclaimer</h3><button class="btn ghost" data-close title="Close" aria-label="Close">✕</button></div>
+    <p>This is a free, fan-made tool. It is not affiliated with or endorsed by Nexon. MapleStory and all related names and images belong to Nexon.</p>
+    <p>Quests, drops and routes come from community data. The game can differ, so use them as a guide.</p>
+    <p>Privacy: your quests and level are saved in your browser. When you log in with Discord they are also saved to your account, so you have them on every device. Scans of your game are read on your own device.</p>
+  </dialog>
+
+  <i class="sfgap" aria-hidden="true"></i>
+  <footer class="sitefoot">
+    <div class="sf-row">
+      <span class="sf-brand">Quester</span>
+      <nav class="sf-links" aria-label="About this site">
+        <button type="button" id="footTheme"><span class="to-light">☀ Light</span><span class="to-dark">🌙 Dark</span></button>
+        <button type="button" id="footHelp"><span class="sfe">❓ </span>Help</button>
+        <button type="button" data-feedback="problem"><span class="sfe">✉ </span>Contact</button>
+        <button type="button" data-feedback="idea"><span class="sfe">💡 </span><span class="sfl">Give a s</span><span class="sfs">S</span>uggestion</button>
+        <button type="button" data-foot="aboutDlg">About<span class="sfl"> &amp; credits</span></button>
+        <button type="button" data-foot="legalDlg">Disclaimer</button>
+        <a class="sf-kofi" href="https://ko-fi.com/damagecheck" target="_blank" rel="noopener">☕ <span class="sfl">Support me on </span>Ko-fi</a>
+      </nav>
+    </div>
+    <div class="sf-legal">© 2026 Quester · Fan-made tool, not affiliated with Nexon. MapleStory is a trademark of Nexon. · <a href="https://damagecheck.it" target="_blank" rel="noopener">damagecheck.it</a> · <span id="dataInfo">loading data…</span></div>
   </footer>
 
   <script type="module" src="assets/app.js"></script>

@@ -9,6 +9,7 @@ import { initScan } from "./scan.js";
 import { initProfile } from "./profile.js";
 import { initWelcome } from "./welcome.js";
 import { initFeedback } from "./feedback.js";
+import { initFooter } from "./footer.js";
 import { WORLDS, loadPrices, priceOf } from "./prices.js";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -641,6 +642,7 @@ async function boot() {
   initDamageCheck(ctx);
   initAccount(ctx);
   initFeedback(ctx);
+  initFooter(ctx);
 
   // Prices come from another site: the page does not wait for them.
   loadPrices().then((d) => {

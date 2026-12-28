@@ -193,7 +193,37 @@ dialog h3 { margin: 0; font-family: var(--hf); font-size: 19px; }
 dialog .dhead { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: center; margin-bottom: 10px; }
 dialog ul { padding-left: 18px; margin: 6px 0; }
 
-footer { border-top: 1px solid var(--line); padding: 16px 22px 26px; font-size: 12.5px; display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; }
+/* footer: the one of damagecheck.it (.sitefoot in its src/page2.html), always visible at the bottom of the screen.
+   Wider than the page, so the page's edges vanish behind it, with a soft fade outside them. --footH: footer.js */
+.sitefoot { position: sticky; bottom: 0; z-index: 24; max-width: 1364px; margin: 12px auto 0; padding: 8px 66px; border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 98%, transparent); color: var(--muted); font-size: 12.5px; --fade: linear-gradient(90deg, transparent, #000 42px calc(100% - 42px), transparent); -webkit-mask: var(--fade); mask: var(--fade); }
+/* at some zoom levels the footer ends a part of a pixel above the bottom of the screen: this strip behind it fills that line */
+.sfgap { position: fixed; z-index: 23; bottom: -2px; left: 0; right: 0; height: 5px; max-width: 1364px; margin: 0 auto; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--bg) 42px calc(100% - 42px), transparent); }
+.sf-row { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.sf-brand { font-weight: 800; color: var(--text); }
+.sf-links { display: flex; align-items: center; gap: 6px 18px; }
+.sf-links button { background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; }
+.sf-links button:hover { color: var(--accent); }
+.sf-links #footTheme { border: 1px solid color-mix(in srgb, currentColor 55%, transparent); border-radius: 8px; padding: 3px 8px; }
+body.light .to-light, body:not(.light) .to-dark, .sfs { display: none; }
+.sf-kofi { color: var(--accent); font-weight: 700; text-decoration: none; }
+.sf-kofi:hover { text-decoration: underline; }
+.sf-legal { margin-top: 2px; font-size: 11.5px; line-height: 1.5; opacity: .8; }
+.sf-legal a { color: inherit; }
+@media (max-width: 860px) {
+  .sitefoot { margin-top: 16px; padding: 6px 10px calc(4px + env(safe-area-inset-bottom)); -webkit-mask: none; mask: none; }
+  .sfgap { background: var(--bg); }
+  .sf-brand, .sfl, .sfe { display: none; }
+  .sfs { display: inline; }
+  .sf-links { overflow-x: auto; scrollbar-width: none; justify-content: space-between; gap: 0 4px; }
+  .sf-row { display: block; }
+  .sf-links > * { flex: 0 0 auto; white-space: nowrap; font-size: 12px; padding: 6px 3px; min-height: 32px; }
+  .sf-links > a { line-height: 20px; }
+  .sf-legal { font-size: 9.5px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 860px) { body:is(.st2, .st10) .sf-links > * { font-size: 11px; letter-spacing: -.04em; padding: 6px 2px; } }
+@media (max-width: 380px) { .sf-links > * { font-size: 11px; padding: 6px 2px; } }
 
 /* route step done */
 .sright { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
@@ -246,7 +276,7 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .mapref:hover { color: var(--accent2); border-bottom-color: var(--accent); }
 
 /* bottom next-step bar */
-.nextwrap { position: sticky; bottom: 12px; margin: 16px auto 0; width: fit-content; max-width: 100%; display: none; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.nextwrap { position: sticky; bottom: calc(var(--footH, 62px) + 12px); margin: 16px auto 0; width: fit-content; max-width: 100%; display: none; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
 .nextwrap.on { display: flex; }
 .nextbar { display: flex; gap: 14px; align-items: center; padding: 8px 8px 8px 16px; border-radius: 999px;
   background: color-mix(in srgb, var(--panel2) 92%, transparent); border: 1px solid var(--accent); box-shadow: 0 8px 30px #000a; backdrop-filter: blur(6px); }
@@ -256,7 +286,7 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .btn.undosel b { background: #1a1205; color: #facc15; border-radius: 999px; padding: 1px 8px; font-size: 12.5px; }
 .btn.markdone { border-color: var(--good); color: var(--good); }
 .btn.markdone:hover { background: var(--good); color: #04120c; }
-.toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); padding: 10px 12px 10px 16px;
+.toast { position: fixed; left: 50%; bottom: calc(var(--footH, 62px) + 78px); transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); padding: 10px 12px 10px 16px;
   border-radius: 999px; background: var(--panel2); border: 1px solid var(--good); box-shadow: 0 8px 30px #000a; font-weight: 700; font-size: 13.5px; }
 .toast[hidden] { display: none; }
 
@@ -447,7 +477,7 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 @media (max-width: 860px) {
   .howto { grid-template-columns: 1fr 1fr; }
   .nextbar { flex-wrap: wrap; justify-content: center; border-radius: 18px; padding: 8px 10px; }
-  .toast { bottom: 160px; width: max-content; }
+  .toast { bottom: calc(var(--footH, 62px) + 148px); width: max-content; }
   .howto #hideHowto { display: none; }
   .here-top, .scan-body { grid-template-columns: 1fr; }
   .stopmap { display: none; }
