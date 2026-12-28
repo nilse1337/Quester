@@ -8,6 +8,7 @@ import { initScan } from "./scan.js";
 import { initProfile } from "./profile.js";
 import { initWelcome } from "./welcome.js";
 import { initFeedback } from "./feedback.js";
+import { WORLDS, loadPrices, priceOf } from "./prices.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -32,6 +33,7 @@ const state = Object.assign(
     level: 1,
     levelMode: "progressive",
     start: "",
+    world: "", // Free Market prices: windia (default) or zenith
     hideHowto: false,
     stepsDone: [],
     hereMap: "",
@@ -95,8 +97,25 @@ function npcImg(name, cls = "npcimg") {
   return `<span class="${cls}"><img loading="lazy" alt="${esc(name)}" src="${esc(n.img)}" onerror="if(this.dataset.f){this.replaceWith('❔')}else{this.dataset.f=1;this.src='${esc(n.alt)}'}"></span>`;
 }
 const mapName = (id) => data.maps[id]?.n || "?";
-// "break Witch's Herb (stand on its left side, 3 hits)"
-const gatherText = (g) => `break ${esc(g.from)}${g.tip ? ` (${esc(g.tip)})` : ""}`;
+const mobName = (id) => data.mobs[id]?.name || id;
+
+// "reward of [quest]" for items that other quests hand out.
+const rewardFrom = (id) => {
+  const by = data.quests.filter((q) => q.get.some(([i]) => i === id) || q.give.includes(id)).slice(0, 3);
+  return by.length ? `reward of ${by.map((q) => `<a class="qref" data-info="${q.id}">${esc(q.name)}</a> (${esc(q.npc || "no NPC")})`).join(" / ")}` : "";
+};
+
+// ---- Free Market prices (Cozy Markets) ----------------------------------------
+let prices = null;
+const world = () => (WORLDS[state.world] ? state.world : "windia");
+const meso = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0).replace(/\.0$/, "")}m` : n >= 1e4 ? `${Math.round(n / 1e3)}k` : fmt(Math.round(n)));
+// "💰 ~120 each · ~6,000 for 50", or nothing when the item has no usual price.
+function priceTag(id, name, count) {
+  const p = priceOf(prices, world(), id, name);
+  if (!p) return "";
+  const tip = `Usual price on the ${WORLDS[world()]} Free Market, ${p.sold ? "from sales" : "from listings"}: ${p.sales} sold and ${p.listings} listed this week. Prices from Cozy Markets.`;
+  return `<a class="price" href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(tip)}">💰 ~${meso(p.each)}${count > 1 ? ` each · ~${meso(p.each * count)} for ${fmt(count)}` : ""}</a>`;
+}
 
 // A map name that shows directions on hover and opens "Where am I?" on click.
 // hl: NPC names to light up on the map, from: the map you come from (its portal is lit up).
@@ -394,15 +413,17 @@ function renderSettings() {
 function questDialog(id) {
   const q = P.qById.get(id);
   const pre = q.pre.map((p) => P.qById.get(p)?.name).filter(Boolean);
-  const kindLabel = { hunt: "", quest: " — given by another quest", other: " — buy, craft or other source", unknown: " — source unknown" };
+  const kindLabel = { hunt: "", quest: "", other: isEvent(q) ? " — from the event" : " — not known yet where to get this", unknown: " — not known yet where to find this" };
   const needs = q.need.length
     ? `<ul>${q.need
         .map((n) => {
           const k = P.needKind(n);
           const g = P.gatherOf(n);
           const icon = n.k === "item" ? itemIcon(n.id) : mobIcon(n.id);
-          const where = [...(P.needMaps(n)?.keys() || [])].slice(0, 3).map((m) => mapLink(m)).join(", ");
-          return `<li>${icon}${n.c}× ${esc(n.nm)}<span class="muted">${g ? ` — ${gatherText(g)}` : kindLabel[k] || ""}${where ? ` — ${where}` : ""}</span></li>`;
+          const where = [...(q.give.includes(n.id) ? [] : P.needMaps(n)?.keys() || g?.at || [])].slice(0, 3).map((m) => mapLink(m)).join(", ");
+          const from = n.k === "item" ? P.mobSources(n.id).slice(0, 3).map((s) => esc(mobName(s.mob))).join(" / ") : "";
+          const how = q.give.includes(n.id) ? "you get this when you accept the quest" : [from && `hunt ${from}`, g?.how && esc(g.how), n.k === "item" && rewardFrom(n.id)].filter(Boolean).join(", or ");
+          return `<li>${icon}${n.c}× ${esc(n.nm)}<span class="muted">${how ? ` — ${how}` : kindLabel[k] || ""}${where ? ` <span class="at">📍 ${where}</span>` : ""}</span>${n.k === "item" ? priceTag(n.id, n.nm, n.c) : ""}</li>`;
         })
         .join("")}</ul>`
     : `<p class="muted">No items or monsters needed.</p>`;
@@ -435,7 +456,7 @@ function renderRoute() {
     return;
   }
   const r = P.plan(ids, { level: state.level, levelMode: state.levelMode, start: state.start || null });
-  const hunts = r.steps.reduce((n, s) => n + s.actions.filter((a) => a.t === "hunt" && a.list.some((h) => !h.objs)).length, 0);
+  const hunts = r.steps.reduce((n, s) => n + s.actions.filter((a) => a.t === "hunt" && a.list.some((h) => !h.gather)).length, 0);
   const regionsVisited = new Set(r.steps.map((s) => data.maps[s.map]?.r)).size;
   $("#routeSummary").innerHTML = [
     ["Quests", fmt(ids.length - r.skipped.length), `${r.skipped.length} could not be planned`, "var(--c-quests)"],
@@ -483,7 +504,7 @@ function renderRoute() {
           // Merge hunts: kills of the same monster count once; items add up.
           const kills = new Map(), items = new Map(), gather = new Map();
           for (const h of a.list) {
-            if (h.objs) gather.set(h.need.id, { c: (gather.get(h.need.id)?.c || 0) + h.need.c, need: h.need, objs: h.objs });
+            if (h.gather) gather.set(h.need.id, { c: (gather.get(h.need.id)?.c || 0) + h.need.c, need: h.need, objs: h.objs });
             else if (h.need.k === "mob") kills.set(h.need.id, Math.max(kills.get(h.need.id) || 0, h.need.c));
             else items.set(h.need.id, { c: (items.get(h.need.id)?.c || 0) + h.need.c, nm: h.need.nm, mobs: h.mobs });
           }
@@ -497,10 +518,10 @@ function renderRoute() {
           };
           const gathers = [...gather].map(([id, e]) => {
             const more = [...P.needMaps(e.need).keys()].filter((x) => x !== s.map).slice(0, 3);
-            return `<div class="act gather"><span class="ico">🌿</span><span class="verb">Collect</span><span class="pill">${itemIcon(id)}${e.c}× ${esc(e.need.nm)}</span> <span class="muted">${gatherText(P.gatherOf(e.need))} · ${e.objs} on this map${more.length ? `, more on ${more.map((x) => mapLink(x)).join(", ")}` : ""}</span></div>`;
+            return `<div class="act gather"><span class="ico">🌿</span><span class="verb">Collect</span><span class="pill">${itemIcon(id)}${e.c}× ${esc(e.need.nm)}</span> <span class="muted">${esc(P.gatherOf(e.need).how)}${e.objs ? ` · ${e.objs} on this map` : ""}${more.length ? ` · more on ${more.map((x) => mapLink(x)).join(", ")}` : ""}</span></div>`;
           });
           const hunt = pills.length
-            ? `<div class="act hunt"><span class="ico">⚔️</span><span class="verb">Hunt</span>${pills.join(" ")} ${forQuests(a.list.filter((h) => !h.objs))}</div>`
+            ? `<div class="act hunt"><span class="ico">⚔️</span><span class="verb">Hunt</span>${pills.join(" ")} ${forQuests(a.list.filter((h) => !h.gather))}</div>`
             : "";
           return hunt + gathers.join("");
         })
@@ -525,19 +546,32 @@ function renderRoute() {
 function renderSupplies() {
   const req = P.requirements([...selected]);
   const srcText = (e) => {
-    if (e.kind === "quest") return "Given by another quest";
-    if (e.kind === "other") return "Buy, craft or other source";
-    const mobs = e.sources.map((s) => `${esc(data.mobs[s.mob]?.name || s.mob)} (${(s.p * 100).toFixed(s.p < 0.01 ? 2 : 1)}%)`).join(", ");
+    if (e.quests.every((id) => P.qById.get(id).give.includes(e.id))) return "You get this when you accept the quest";
+    if (e.kind === "other" && !e.gather) return e.quests.every((id) => isEvent(P.qById.get(id))) ? "From the event" : "Not known yet where to get this";
+    const mobs = e.sources.map((s) => `${esc(mobName(s.mob))}${s.p === null ? "" : ` (${(s.p * 100).toFixed(s.p < 0.01 ? 2 : 1)}%)`}`).join(", ");
+    if (e.kind !== "hunt") {
+      const reward = rewardFrom(e.id);
+      return [e.gather && `<span class="gather">${esc(e.gather.how)}</span><br>At: ${e.gather.at.map((m) => mapLink(m)).join(", ")}`, reward && `<span class="gather">${reward}</span>`].filter(Boolean).join("<br>");
+    }
     const maps = e.maps.map((m) => mapLink(m.map)).join(", ");
-    const from = [mobs, e.gather && `<span class="gather">${gatherText(e.gather)}</span>`].filter(Boolean).join("<br>");
+    const from = [mobs, e.gather?.how && `<span class="gather">${esc(e.gather.how)}</span>`].filter(Boolean).join("<br>");
     return `${from}${maps ? `<br>Best maps: ${maps}` : ""}`;
   };
   $("#itemTable").innerHTML = req.items.length
     ? `<tr><th>Item</th><th style="text-align:right">Total</th><th>Where</th></tr>` +
       req.items
-        .map((e) => `<tr><td>${itemIcon(e.id)}${esc(e.name)}<div class="src">${e.quests.length} quest${e.quests.length > 1 ? "s" : ""}</div></td><td class="n">${fmt(e.total)}</td><td class="src">${srcText(e)}</td></tr>`)
+        .map((e) => `<tr><td>${itemIcon(e.id)}${esc(e.name)}<div class="src">${e.quests.length} quest${e.quests.length > 1 ? "s" : ""}</div></td><td class="n">${fmt(e.total)}</td><td class="src">${srcText(e)}${priceTag(e.id, e.name, e.total)}</td></tr>`)
         .join("")
     : `<tr><td class="muted">No items needed.</td></tr>`;
+  const priced = req.items.map((e) => ({ e, p: priceOf(prices, world(), e.id, e.name) })).filter((x) => x.p);
+  $("#priceBar").hidden = !prices;
+  if (prices) {
+    const sum = priced.reduce((n, { e, p }) => n + p.each * e.total, 0);
+    $("#priceBar").innerHTML = `💰 ${
+      priced.length ? `Buying the ${priced.length} item${priced.length > 1 ? "s" : ""} with a price: <b>~${meso(sum)} mesos</b>` : "None of these items has a usual price"
+    } <span class="wsel">${Object.entries(WORLDS).map(([w, n]) => `<button class="chip ${w === world() ? "on" : ""}" data-world="${w}">${n}</button>`).join("")}</span>
+      <span class="muted small">Usual Free Market prices from <a href="https://cozy.markets" target="_blank" rel="noopener">Cozy Markets</a>${prices.updated_at ? `, ${new Date(prices.updated_at).toLocaleString()}` : ""}</span>`;
+  }
   $("#killTable").innerHTML = req.kills.length
     ? `<tr><th>Monster</th><th style="text-align:right">Kills</th><th>Where</th></tr>` +
       req.kills
@@ -601,6 +635,19 @@ async function boot() {
   initDamageCheck(ctx);
   initAccount(ctx);
   initFeedback(ctx);
+
+  // Prices come from another site: the page does not wait for them.
+  loadPrices().then((d) => {
+    prices = d;
+    if (location.hash.startsWith("#supplies")) renderSupplies();
+  });
+  $("#priceBar").addEventListener("click", (e) => {
+    const w = e.target.closest("[data-world]")?.dataset.world;
+    if (!w) return;
+    state.world = w;
+    save();
+    renderSupplies();
+  });
 
   // Filters
   $("#search").value = state.search;
@@ -721,7 +768,7 @@ async function boot() {
       sd.title = on ? "Open this step again" : "Collapse this step";
       return;
     }
-    const info = e.target.closest("#page-route [data-info], #page-here [data-info], #scanPanel [data-info]");
+    const info = e.target.closest("#page-route [data-info], #page-here [data-info], #page-supplies [data-info], #questDlg [data-info], #scanPanel [data-info]");
     if (info) {
       e.preventDefault();
       questDialog(info.dataset.info);

@@ -28,7 +28,9 @@ The site is static (plain HTML, CSS and JavaScript) and runs on GitHub Pages.
 | [damagecheck.it](https://damagecheck.it) `drops.json` | confirmed in-game drop rates |
 | [maplestory.io](https://maplestory.io) | NPC and item images |
 
-Items that come from breaking objects instead of from monsters (Witchgrass Leaf, Coconut, ...) are listed by hand in `assets/gather.js`, with the maps they stand on. Sources: [henesys.gg](https://henesys.gg) and [NiaDB](https://meowdb.com/msclassic).
+Items that no drop table covers (objects to break, jump quests, crafting, shops) are listed by hand in `assets/gather.js` with the maps to go to. Sources: [Hidden Street](https://www.hidden-street.net/classic) and [henesys.gg](https://henesys.gg).
+
+Free Market prices come from [Cozy Markets](https://cozy.markets) through damagecheck.it: its price Action writes `quest_prices.json` for the names in `quest_price_names.json` (both in nilse1337/Mob-Filer). Without that file Quester simply shows no prices (`assets/prices.js`).
 
 Map pictures and monster sprites are copied from MeowDB into `img/` by `scripts/fetch-images.mjs` when the site is deployed (not committed; MeowDB blocks some browsers from loading them directly).
 
