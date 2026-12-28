@@ -98,7 +98,7 @@ export function initProfile(ctx) {
     renderList();
   }
 
-  const NOTE = { chain: "stays open: a quest before it isn't finished", recurring: "stays open unless ticked" };
+  const NOTE = { chain: "stays open: a quest before it isn't finished", recurring: "stays open unless ticked", hidden: "stays open: only shows up in the game with a pet that turned into a doll" };
   function row(q, st, locked) {
     const s = st.get(q.id);
     return `<label class="pf-row ${s === "log" ? "on" : ""}">${locked ? "" : `<input type="checkbox" data-log="${q.id}" ${s === "log" ? "checked" : ""}>`}${npcImg(q.npc, "npcmini")}
@@ -143,7 +143,7 @@ export function initProfile(ctx) {
     dlg.querySelector('[data-pf="apply"]').disabled = !state.profile?.job || !!asks;
   }
   function count(st) {
-    const c = { log: 0, complete: 0, level: 0, chain: 0, recurring: 0, job: 0 };
+    const c = { log: 0, complete: 0, level: 0, chain: 0, recurring: 0, hidden: 0, job: 0 };
     for (const s of st.values()) c[s]++;
     c.open = c.level + c.chain;
     return c;

@@ -1,5 +1,6 @@
 import { createPlanner } from "./planner.js";
 import { initMapTip } from "./maptip.js";
+import { HIDDEN } from "./inventory.js";
 import { initMapView } from "./mapview.js";
 import { initAccount } from "./account.js";
 import { initDamageCheck } from "./damagecheck.js";
@@ -54,6 +55,13 @@ const save = () => {
 };
 // What is kept in sync between devices when logged in (see account.js).
 const syncData = () => ({ selected: [...selected], done: [...done], stepsDone: [...stepsDone], scanned: state.scanned || [], level: state.level, profile: state.profile });
+// Syncs before 28 December 2026 marked HIDDEN quests as done: put them back once.
+function reopenHidden() {
+  const p = state.profile;
+  if (!p?.syncedAt || p.syncedAt > Date.UTC(2026, 11, 29) || p.hiddenBack) return;
+  for (const id of HIDDEN) done.delete(id);
+  p.hiddenBack = true;
+}
 function applySynced(d) {
   const fill = (set, list) => {
     set.clear();
@@ -65,6 +73,7 @@ function applySynced(d) {
   state.scanned = (d.scanned || []).filter((id) => P.qById.has(id));
   if (d.level) state.level = d.level;
   if (d.profile) state.profile = d.profile;
+  reopenHidden();
   ctxRef.applying = true;
   save();
   ctxRef.applying = false;
@@ -614,6 +623,7 @@ async function boot() {
   // Drop stale ids from older data.
   for (const id of [...selected]) if (!P.qById.has(id) || done.has(id)) selected.delete(id);
   for (const id of [...done]) if (!P.qById.has(id)) done.delete(id);
+  reopenHidden();
 
   const ctx = {
     data, dcMaps: await dcMapsLoad, P, state, selected, done, save, setSel, setDone, setLevel, selectionChanged, esc, fmt, $,

@@ -22,6 +22,7 @@ assert.equal(inventory(quests, { level: 30, job: "Fighter", log: ["afterHigh"] }
 
 const data = JSON.parse(await readFile(new URL("../data/quester.json", import.meta.url), "utf8"));
 const st = inventory(data.quests, { level: 200, job: "Cleric", log: [] });
+assert.equal(st.get("80000"), "hidden"); // the Water of Life, level 0 but only with a pet that turned into a doll
 for (const x of data.quests) {
   const other = x.jobs.length && !x.jobs.includes("Beginner") && !x.jobs.includes("Magician");
   if (st.get(x.id) === "complete") assert.ok(!isRecurring(x) && !other, x.name);
