@@ -2,7 +2,7 @@
 // quests, plus quests you can take and finish without coming back.
 
 export function initHere(ctx) {
-  const { data, P, state, selected, save, setSel, esc, $, npcImg, mobIcon, itemIcon, mapLink, minimap, regionName, isEvent, isRepeat, questTags } = ctx;
+  const { data, P, state, selected, save, setSel, esc, $, npcImg, npcLink, thing, mobIcon, itemIcon, mapLink, minimap, regionName, isEvent, isRepeat, questTags } = ctx;
 
   // Unique labels for the map picker ("Name · Street"), id added for true duplicates.
   const label = new Map(), byLabel = new Map();
@@ -94,11 +94,11 @@ export function initHere(ctx) {
     const needs = q.need
       .map((n) => {
         const isHere = e.hereNeeds.includes(n);
-        return `<span class="pill ${isHere ? "here" : "dim"}" title="${isHere ? "Can be done on this map" : "Not on this map"}">${n.k === "item" ? itemIcon(n.id) : mobIcon(n.id)}${n.c}× ${esc(n.nm)}</span>`;
+        return thing(n.k, n.id, `${n.k === "item" ? itemIcon(n.id) : mobIcon(n.id)}${n.c}× ${esc(n.nm)}`, `pill ${isHere ? "here" : "dim"}`, isHere ? "Can be done on this map" : "Not on this map");
       })
       .join("");
     const who = (label, name, near) =>
-      name ? `<span class="who">${npcImg(name, "npcmini")}<span><b>${label}</b> ${esc(name)}<br><span class="muted small">${near ? `${mapLink(near.m)} · ${away(near.d)}` : "anywhere"}</span></span></span>` : "";
+      name ? `<span class="who">${npcImg(name, "npcmini")}<span><b>${label}</b> ${npcLink(name)}<br><span class="muted small">${near ? `${mapLink(near.m)} · ${away(near.d)}` : "anywhere"}</span></span></span>` : "";
     return `<div class="sug ${on ? "on" : ""}">
       <div class="sug-top"><a class="qref" data-info="${q.id}">${esc(q.name)}</a> <span class="lv ${q.lv > state.level ? "over" : ""}">Lv ${q.lv}</span>${questTags(q)}
         <button class="btn small ${on ? "" : "primary"}" data-sel="${q.id}">${on ? "✓ Selected" : "+ Add"}</button></div>
@@ -124,7 +124,7 @@ export function initHere(ctx) {
             const qs = a.mobQuests.get(mob) || [];
             const uniq = [...new Map(qs.map((x) => [x.q.id, x])).values()];
             const sel = uniq.filter((x) => selected.has(x.q.id));
-            return `<tr><td>${mobIcon(mob)}<b>${esc(data.mobs[mob]?.name || mob)}</b> <span class="muted">Lv ${data.mobs[mob]?.level ?? "?"}</span><div class="src">${n} on the map</div></td>
+            return `<tr><td>${thing("mob", mob, `${mobIcon(mob)}<b>${esc(data.mobs[mob]?.name || mob)}</b>`)} <span class="muted">Lv ${data.mobs[mob]?.level ?? "?"}</span><div class="src">${n} on the map</div></td>
               <td class="n">${uniq.length}</td>
               <td class="src">${
                 uniq.length

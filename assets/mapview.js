@@ -135,7 +135,7 @@ export function initMapView(ctx) {
         </div></div>
         <div class="mw-tools">${mobs.some((q) => q[3]) ? `<button class="chip ${spawns ? "on" : ""}" data-spawns aria-pressed="${spawns}">Show spawns</button>` : ""}${info.npcs.length ? `<button class="chip ${names ? "on" : ""}" data-names aria-pressed="${names}">NPC names</button>` : ""}<button class="btn small" data-zoom="-1" title="Zoom out" aria-label="Zoom out">−</button><button class="btn small" data-zoom="1" title="Zoom in" aria-label="Zoom in">+</button><a class="btn small" href="#here/${id}" data-close>📍 Quests on this map</a></div></div>
       </div></div>
-      ${mobs.length ? `<h4>👾 Monsters here <small>${total} spawn${total === 1 ? "" : "s"}</small></h4><div class="mw-mobs">${mobs.map(([mob, n, , c]) => `<div>${mobIcon(mob)}<span><b>${c ? `<i style="--sc:${c}"></i>` : ""}${esc(data.mobs[mob]?.name || mob)}</b><small>Lv ${data.mobs[mob]?.level ?? "?"} · 👾 ${n}</small></span></div>`).join("")}</div>${mobs.some((q) => q[3] && q[2].length < q[1]) ? `<div class="note">Some spawn spots on this map are not known yet.</div>` : ""}` : ""}
+      ${mobs.length ? `<h4>👾 Monsters here <small>${total} spawn${total === 1 ? "" : "s"}</small></h4><div class="mw-mobs">${mobs.map(([mob, n, , c]) => `<div>${mobIcon(mob)}<span><b>${c ? `<i style="--sc:${c}"></i>` : ""}${ctx.thing("mob", mob, esc(data.mobs[mob]?.name || mob))}</b><small>Lv ${data.mobs[mob]?.level ?? "?"} · 👾 ${n}</small></span></div>`).join("")}</div>${mobs.some((q) => q[3] && q[2].length < q[1]) ? `<div class="note">Some spawn spots on this map are not known yet.</div>` : ""}` : ""}
       ${info.npcs.length ? `<h4>🧑 NPCs here</h4><div class="mw-npcs">${info.npcs.map(([name, img]) => `<span class="${hl.includes(name) ? "hl" : ""}">${img ? `<img alt="" src="${esc(img)}">` : ""}${esc(name)}</span>`).join("")}</div>` : ""}
       <div class="mw-rates">${ratesHtml(id)}</div>`;
   }
@@ -149,7 +149,7 @@ export function initMapView(ctx) {
     box.scrollTop += r.top - b.top - b.height / 2;
   }
   function openViewer(id, { hl = [], from = null } = {}) {
-    if (!data.maps[id]) return;
+    if (!data.maps[id] || ctx.openSide("map", id, hl)) return;
     cur = { id, zoom: 1 };
     dlg.innerHTML = windowHtml(id, hl, from);
     if (!dlg.open) dlg.showModal();

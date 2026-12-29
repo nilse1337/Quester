@@ -291,8 +291,20 @@ button.pill:hover, button.pill:focus-visible { border-color: var(--accent); }
 @keyframes pricepop { 0% { scale: .3; opacity: 0; } 4% { scale: 1.15; opacity: 1; } 6%, 94% { scale: 1; opacity: 1; } 97% { scale: 1.3; opacity: 1; } 100% { scale: 0; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pricepop { animation-name: pricefade; } @keyframes pricefade { 0%, 100% { opacity: 0; } 6%, 94% { opacity: 1; } } }
 
+/* names of items, monsters and NPCs that open a window */
+.tlink, button.face { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+.tlink { border-bottom: 1px dashed var(--line2); }
+.tlink:has(.icon) { border: 0; }
+button.face { font-size: 11.5px; padding: 2px 8px 2px 2px; border: 1px solid var(--line); background: var(--panel2); }
+.tlink:hover, button.face:hover { color: var(--accent2); border-color: var(--accent); }
+/* the windows of damagecheck.it over the page (side.js) */
+#sideDlg { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: none; overflow: hidden; }
+#sideDlg::backdrop { background: none; backdrop-filter: none; }
+#sideDlg iframe { display: block; width: 100%; height: 100%; border: 0; color-scheme: normal; }
+
 /* item window: the stat block of damagecheck.it */
 #itemDlg { max-width: 440px; max-height: calc(100dvh - 24px); overflow: auto; }
+@media (min-width: 901px) { #itemDlg { margin: 12px 12px 12px auto; height: calc(100dvh - 24px); } }
 #itemDlg .mw-mark .icon { width: 44px; height: 44px; margin: 0; }
 #itemDlg p { margin: 0 0 14px; }
 .iw-kind { font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--qc) 70%, var(--text)); }
@@ -544,7 +556,7 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
   .nextbar { flex-wrap: wrap; justify-content: center; border-radius: 18px; padding: 8px 10px; }
   .toast { bottom: calc(var(--footH, 62px) + 148px); width: max-content; }
   .howto #hideHowto { display: none; }
-  .here-top, .scan-body { grid-template-columns: 1fr; }
+  .here-top, .scan-body { grid-template-columns: minmax(0, 1fr); }
   .stopmap { display: none; }
   .stop { grid-template-columns: 44px 1fr auto; }
   .nav a.side { margin-left: 0; }
