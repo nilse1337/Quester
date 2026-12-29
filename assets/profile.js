@@ -121,7 +121,7 @@ export function initProfile(ctx) {
     completed: ["Best with few finished quests.", "Tick what you have finished", "Quests you don't tick <b>stay open</b>"],
     available: ["Best with many finished quests. Do <b>In Progress</b> too.", "Tick what you can still start", "Quests on neither tab are <b>marked as done</b>, up to your level"],
   };
-  const tabButtons = () => Object.keys(TABS).map((t) => `<button class="${t === tab() ? "btn primary on" : "btn"}" aria-pressed="${t === tab()}" data-tab="${t}">${TABS[t][0]}${recorded(t) ? ` · ${recorded(t)}` : ""}</button>`).join("");
+  const tabButtons = (short) => Object.keys(TABS).map((t) => `<button class="${t === tab() ? "btn primary on" : "btn"}" aria-pressed="${t === tab()}" data-tab="${t}">${TABS[t][0]}${!short && recorded(t) ? ` · ${recorded(t)}` : ""}</button>`).join("");
   function renderTabs() {
     const [note, ...how] = REST[tab()];
     $("#pfTabs").innerHTML = tabButtons();
@@ -130,9 +130,9 @@ export function initProfile(ctx) {
     for (const el of dlg.querySelectorAll("[data-tabname]")) el.textContent = TABS[tab()][0];
   }
   // One question at a time, with the steps to choose from; also in the pop-up.
-  const pickButtons = (a) =>
+  const pickButtons = (a, short) =>
     a.ids.map((id) => P.qById.get(id)).filter((q) => q && !ticks(a.tab || "progress").includes(q.id))
-      .map((q) => `<button class="btn small" data-pick="${q.id}" data-for="${a.tab || "progress"}">${steps.has(q.id) ? `Step ${steps.get(q.id).n}: ` : ""}${esc(q.name)}${task(q) ? `<small>${esc(task(q))}</small>` : ""}</button>`).join("");
+      .map((q) => `<button class="btn small" data-pick="${q.id}" data-for="${a.tab || "progress"}">${steps.has(q.id) ? short ? `<i>${steps.get(q.id).n}</i> ` : `Step ${steps.get(q.id).n}: ` : ""}${esc(q.name)}${task(q) ? `${short ? " " : ""}<small>${esc(task(q))}</small>` : ""}</button>`).join("");
   const say = (cls, text) => {
     said = [cls, text];
     popup();
@@ -140,10 +140,12 @@ export function initProfile(ctx) {
   function popup() {
     if (!popupOpen()) return;
     const n = recorded(), asks = questions(), a = asks[0], step = last?.q && steps.get(last.q.id);
-    drawPopup(`<div class="bar"><b>${n}</b><span>quest${n === 1 ? "" : "s"} recorded</span></div>
-      <div class="tabs">${tabButtons()}</div>${said[1] ? `<div class="say ${said[0]}" role="status">${said[1]}</div>` : ""}
-      <div class="rest">${last ? `<div class="last">${last.q ? npcImg(last.q.npc, "npc") : ""}<div><small>Last recorded</small><b>${esc(last.title)}</b>${step && !last.open && tab() !== "completed" ? `<small>Step ${step.n} of ${step.of}: ${esc(last.q.name)}</small>` : ""}</div></div>` : ""}
-      ${a ? `<div class="ask"><div><b>${esc(a.title)}</b>: which step are you on?${asks.length > 1 ? ` <small>${asks.length - 1} more after this</small>` : ""}</div>${pickButtons(a)}<button class="no" data-unask="${esc(a.key)}">Not in my quest log</button></div>` : ""}</div>`);
+    const line = said[1] && (!a || said[0]) ? `<div class="say ${said[0]}" role="status">${said[1]}</div>` : "";
+    const head = (npc, title, sub, more = "") => `<div class="head">${npc ? npcImg(npc, "npc") : ""}<div><b>${esc(title)}</b>${sub}</div>${more}</div>`;
+    drawPopup(`<div class="bar" title="Quests recorded"><b>${n}</b><span>quest${n === 1 ? "" : "s"}</span>${tabButtons(true)}</div>${line}
+      ${a ? `${head(P.qById.get(a.ids.find((id) => P.qById.has(id))).npc, a.title, "Which step are you on?", `${asks.length > 1 ? `<small>+${asks.length - 1} more</small>` : ""}<button data-unask="${esc(a.key)}" title="Not in my quest log" aria-label="Not in my quest log">✕</button>`)}
+      <div class="steps ${a.ids.length > 6 ? "two" : ""}">${pickButtons(a, true)}</div>`
+      : last ? head(last.q?.npc, last.title, step && !last.open && tab() !== "completed" ? `<small>Step ${step.n}: ${esc(last.q.name)}</small>` : "<small>Recorded</small>") : ""}`);
   }
 
   const NOTE = { available: "you can start it", open: "stays open", chain: "stays open: a quest before it isn't finished", recurring: "stays open unless ticked", hidden: "stays open: you can do it again when your pet turned into a doll" };
