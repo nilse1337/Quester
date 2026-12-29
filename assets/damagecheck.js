@@ -5,7 +5,7 @@
 import { characters, takeOver } from "./dc-character.js";
 
 // For testing another worker: localStorage.setItem("quester.dcUrl", "http://localhost:8788")
-const DC_URL = localStorage.getItem("quester.dcUrl") || "https://damagecheck-auth.damagecheck.workers.dev";
+export const DC_URL = localStorage.getItem("quester.dcUrl") || "https://damagecheck-auth.damagecheck.workers.dev";
 const SITE = "https://damagecheck.it/";
 const STORE = "quester.dc.v1";
 const POLL_MS = 5 * 60_000;
