@@ -139,16 +139,16 @@ export function initAccount(ctx) {
   // ---- header UI ----
   const box = document.createElement("div");
   box.className = "acct";
-  $(".hdr-right").prepend(box);
+  $(".hdr-right").append(box);
   let menu = false;
   function render() {
     if (!auth) {
-      box.innerHTML = `<button class="btn discord" data-acct="login" title="Keep your quests in sync on every device">${DISCORD_ICON} Log in with Discord</button>`;
+      box.innerHTML = `<button class="btn discord" data-acct="login" title="Log in with Discord: keep your quests in sync on every device" aria-label="Log in with Discord">${DISCORD_ICON}</button>`;
       return;
     }
     const u = auth.user || { name: "…" };
-    box.innerHTML = `<button class="btn acct-me" data-acct="menu" title="${esc(status || "Logged in")}">${u.avatar ? `<img alt="" src="${esc(u.avatar)}">` : DISCORD_ICON}<span>${esc(u.name)}</span>${pushT || busy ? `<i class="dot busy"></i>` : `<i class="dot"></i>`}</button>
-      ${menu ? `<div class="acct-menu panel"><div class="muted small">${esc(status || "Your quests are saved to your Discord account.")}</div>
+    box.innerHTML = `<button class="btn acct-me" data-acct="menu" title="${esc(u.name)}: ${esc(status || "Logged in")}" aria-label="Your account">${u.avatar ? `<img alt="" src="${esc(u.avatar)}">` : DISCORD_ICON}${pushT || busy ? `<i class="dot busy"></i>` : `<i class="dot"></i>`}</button>
+      ${menu ? `<div class="acct-menu panel"><b>${esc(u.name)}</b><div class="muted small">${esc(status || "Your quests are saved to your Discord account.")}</div>
         <button class="btn small primary" data-acct="profile">👤 My Profile</button>
         <button class="btn small" data-acct="sync">🔄 Sync now</button><button class="btn small ghost" data-acct="logout">Log out</button></div>` : ""}`;
   }

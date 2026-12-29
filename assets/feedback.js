@@ -23,7 +23,11 @@ export function initFeedback(ctx) {
     status.textContent = text;
     status.classList.toggle("bad", bad);
   };
-  $("#feedbackBtn").onclick = () => {
+  // idea: opened with "Give a suggestion" in the footer
+  ctx.openFeedback = (idea) => {
+    $("#fbTitle").textContent = idea ? "💡 Give a suggestion" : "💬 Feedback";
+    $("#fbMsgLabel").textContent = idea ? "Suggestion" : "Problem";
+    msg.placeholder = idea ? "What would you like to see on Quester?" : "What goes wrong, and what did you expect?";
     // A message that was not sent yet stays, with the part it is about.
     if (!msg.value.trim()) {
       const page = location.hash.slice(1).split("/")[0];
@@ -35,6 +39,7 @@ export function initFeedback(ctx) {
     dlg.showModal();
     msg.focus();
   };
+  $("#feedbackBtn").onclick = () => ctx.openFeedback();
   dlg.addEventListener("click", (e) => {
     if (e.target === dlg || e.target.closest("[data-close]")) dlg.close();
   });
@@ -46,7 +51,7 @@ export function initFeedback(ctx) {
     if (sending) return;
     const text = msg.value.trim();
     if (text.length < MIN) {
-      say("Please describe the problem in a few more words.", true);
+      say("Please describe it in a few more words.", true);
       return msg.focus();
     }
     sending = send.disabled = true;

@@ -21,7 +21,6 @@ body:not(.st1) .btn.markdone { background: var(--panel2); border-color: var(--go
 body:not(.st1) .btn:where(:not(.ghost, .discord, .undosel)):hover { border-color: var(--hov, var(--accent)); }
 body:not(.st1) .btn.markdone:hover { background: var(--good); color: var(--bg); }
 body:not(.st1) :is(.btn.primary, .fbtab) { background: var(--pri); border-color: var(--prib); color: var(--prit); }
-body:not(.st1) footer { background: var(--ft, none); }
 /* on top of other things: never see-through */
 body:is(.light, :not(.st1)) :is(#maptip, .acct-menu, dialog.panel, .toast, .nextbar, .pf-foot) { background: var(--popbg, var(--panel)); }
 /* made for the dark style 1 with fixed colours */
@@ -100,7 +99,7 @@ body.st7 { --bg: #0d1208; --panel: rgba(22,26,14,.86); --panel2: rgba(32,36,20,.
   --bf: Nunito, system-ui, sans-serif; --hf: var(--bf); --df: Cinzel, Georgia, serif;
   --hd: linear-gradient(180deg, rgba(30,24,12,.95), rgba(20,18,9,.93)); --hdb: 2px solid #6b5a2c; --pbg: linear-gradient(180deg, rgba(120,170,60,.1), transparent 18px), rgba(20,22,11,.88); --pbd: #5c5f33; --ptop: 3px solid #6f9a34;
   --psh: 0 6px 18px rgba(0,0,0,.45); --row: rgba(24,26,13,.88); --popbg: #171a0d; --btn: linear-gradient(180deg, #5a4a28, #3f331b); --btnb: #7d6a39; --btnt: #f3ead0; --pri: linear-gradient(180deg, #a6d454, #6f9a34); --prib: #c4e47c; --prit: #142006; --onac: #142006;
-  --in: rgba(12,14,7,.9); --sct: #e9d98c; --tedge: 0 2px 0 #1a1408; --ft: rgba(12,10,5,.7); }
+  --in: rgba(12,14,7,.9); --sct: #e9d98c; --tedge: 0 2px 0 #1a1408; }
 /* damagecheck.it changes nearly nothing here in light; a step lighter, so the button does something */
 body.st7.light { --panel: rgba(52,58,30,.92); --panel2: rgba(66,72,40,.94); --line: #666d3e; --line2: #636839; --accent2: #f0e2a4; --dim: #cfc7a0; --muted: #dcd4b0; --bad: #ffb097; --good: #b9e56e; --pbg: linear-gradient(180deg, rgba(120,170,60,.16), transparent 18px), rgba(52,58,30,.93); --pbd: #868b52; --row: rgba(56,62,33,.93); --popbg: #3a4022; --in: rgba(34,39,19,.92); --hd: linear-gradient(180deg, rgba(74,62,34,.97), rgba(58,52,28,.96)); }
 
@@ -110,7 +109,7 @@ body.st8 { --bg: #1d1220; --panel: rgba(30,18,34,.86); --panel2: rgba(44,26,46,.
   --bf: Nunito, system-ui, sans-serif; --hf: var(--bf); --df: Bungee, Nunito, sans-serif; --page: #2b1838;
   --hd: linear-gradient(180deg, rgba(26,14,30,.96), rgba(36,18,40,.94)); --hdb: 2px solid #ff8a4a; --pbg: linear-gradient(180deg, rgba(255,150,100,.08), transparent 20px), rgba(28,16,32,.88); --pbd: #6e3d5e; --ptop: 3px solid #ff8a4a;
   --psh: 0 8px 22px rgba(10,0,15,.5); --row: rgba(30,17,34,.88); --popbg: #211326; --btn: linear-gradient(180deg, #4a2a4c, #33193a); --btnb: #7a4670; --hov: #ffb35a; --pri: linear-gradient(180deg, #ffb35a, #ff6f4a); --prib: #ffd08a; --prit: #2a0f1c; --onac: #2a0f1c;
-  --in: rgba(18,9,22,.9); --sct: #ffd9a8; --tedge: 0 2px 0 #3a1430; --ft: rgba(16,8,18,.7); }
+  --in: rgba(18,9,22,.9); --sct: #ffd9a8; --tedge: 0 2px 0 #3a1430; }
 body.st8 :is(.sechead b, h2, h3, .tile .v, .dc-name) { font-weight: 400; }
 body.st8 .sechead b { font-size: 20px; }
 body.st8.light { --panel: rgba(84,50,88,.92); --panel2: rgba(102,62,104,.94); --line: #855080; --line2: #8a5481; --dim: #e6c6cd; --muted: #f0d2ca; --bad: #ffb9b9; --good: #b6ec95; --pbg: linear-gradient(180deg, rgba(255,150,100,.14), transparent 20px), rgba(84,50,88,.93); --pbd: #a5699a; --row: rgba(88,53,92,.93); --popbg: #573459; --in: rgba(58,32,62,.92); --btn: linear-gradient(180deg, #7a4a7c, #5f3764); --btnb: #ac73a2; --hd: linear-gradient(180deg, rgba(82,46,88,.97), rgba(94,52,98,.96)); }
@@ -122,7 +121,7 @@ body.st9 { --bg: #0b1428; --panel: rgba(14,24,46,.9); --panel2: rgba(22,36,66,.9
   --page: linear-gradient(180deg, #03060e 0%, #0a1530 26%, #18305c 55%, #2d5189 80%, #4a77b2 100%) fixed;
   --hd: linear-gradient(180deg, rgba(10,18,38,.97), rgba(14,24,48,.95)); --hdb: 3px solid transparent; --pbg: linear-gradient(180deg, rgba(255,255,255,.06), transparent 22px), rgba(13,23,45,.9); --pbd: #2f4a7a;
   --psh: 0 8px 22px rgba(0,0,20,.5); --row: rgba(14,24,46,.9); --popbg: #0d172d; --btn: linear-gradient(180deg, #22385f, #172946); --btnb: #34507f; --hov: #f5c542; --pri: linear-gradient(180deg, #d1343b, #b3222a); --prib: #ff9a9d; --prit: #fff; --acfill: #d1343b; --onac: #fff;
-  --in: rgba(8,14,28,.9); --sct: #fff; --tedge: 0 2px 0 #0a1226; --ft: rgba(8,14,28,.75); --chip: #ffb3b6; }
+  --in: rgba(8,14,28,.9); --sct: #fff; --tedge: 0 2px 0 #0a1226; --chip: #ffb3b6; }
 body.st9 header { border-image: repeating-linear-gradient(135deg, #e8434a 0 12px, #fff 12px 24px) 3; }
 body.st9 :is(.sechead b, h2, h3, .tile .v, .dc-name) { font-weight: 400; }
 body.st9 .sechead b::after { color: #bcd7ff; }
@@ -130,7 +129,7 @@ body.st9 .tile { border: 1px solid color-mix(in srgb, var(--tc) 60%, var(--line)
 /* the same background, the windows in a lighter winter blue */
 body.st9.light { --bg: #2b4a7e; --panel: rgba(48,80,132,.92); --panel2: rgba(58,94,150,.94); --line: #5278b4; --line2: #4d73b0; --text: #fff; --muted: #dbe7fb; --dim: #d3dff5; --accent: #ffb3b6; --accent2: #fff0c0; --good: #9cf0bb; --warn: #ffe08a; --bad: #ffc4c4;
   --hd: linear-gradient(180deg, rgba(38,67,115,.98), rgba(46,78,130,.96)); --pbg: linear-gradient(180deg, rgba(255,255,255,.09), transparent 22px), rgba(46,78,130,.93); --pbd: #668dca; --psh: 0 8px 22px rgba(12,30,66,.35); --row: rgba(50,84,138,.93); --popbg: #2b4a7e;
-  --btn: linear-gradient(180deg, #4a74b4, #3a609c); --btnb: #7299d4; --in: #29487b; --ft: rgba(38,67,115,.85); --tglow: 0 0 3px #0b1428, 0 0 8px #0b1428, 0 0 16px #0b1428; }
+  --btn: linear-gradient(180deg, #4a74b4, #3a609c); --btnb: #7299d4; --in: #29487b; --tglow: 0 0 3px #0b1428, 0 0 8px #0b1428, 0 0 16px #0b1428; }
 
 /* ---- style 10 (button 8): game window, slate-violet with lime, our own pixel garden at the bottom ---- */
 body.st10 { --bg: #15162a; --panel: #2a2c4e; --panel2: #33365c; --line: #40436d; --line2: #5a5e8e; --text: #fff; --muted: #ccceec; --dim: #c0c3e6;
@@ -138,16 +137,17 @@ body.st10 { --bg: #15162a; --panel: #2a2c4e; --panel2: #33365c; --line: #40436d;
   --r: 8px; --bf: Lexend, Nunito, system-ui, sans-serif; --hf: var(--bf); --df: var(--bf);
   --page: url("bg/garden.png") center bottom/1024px 320px repeat-x, linear-gradient(180deg, #0f1020, #1b1c38 700px, #23254a) #15162a;
   --hd: linear-gradient(180deg, #5b5e8e, #45486f); --hdb: 1px solid #8b8fc4; --pbd: var(--line); --psh: 0 0 0 1px rgba(8,8,22,.55), 0 8px 22px rgba(5,5,20,.45); --row: var(--panel2);
-  --btn: linear-gradient(180deg, #5d6090, #4c4f7a); --btnb: #7074a6; --btnt: #fff; --pri: linear-gradient(180deg, #667a00, #566900); --prib: #bcd63a; --prit: #fff; --onac: #23254a; --in: #1a1b31; --brand: #fff; --ft: rgba(21,22,42,.8); }
+  --btn: linear-gradient(180deg, #5d6090, #4c4f7a); --btnb: #7074a6; --btnt: #fff; --pri: linear-gradient(180deg, #667a00, #566900); --prib: #bcd63a; --prit: #fff; --onac: #23254a; --in: #1a1b31; --brand: #fff; }
 body.st10 main { padding-bottom: 330px; }
 body.st10 header { --muted: #f0f0fc; }
 body.st10 .nav { background: none; border-color: transparent; }
 body.st10 .nav a { border-radius: 0; border-bottom: 2px solid rgba(255,255,255,.22); }
 body.st10 .nav a.on { background: none; box-shadow: none; color: #f4f86a; border-bottom-color: #f4f86a; }
 body.st10.light { --bg: #cfd2ec; --panel: #eef0fc; --panel2: #dfe2f6; --line: #c0c4e4; --line2: #979cca; --text: #23254a; --muted: #474b72; --dim: #565a82; --accent: #4d5900; --accent2: #7d4700; --good: #0a6340; --warn: #7d4700; --bad: #ad1a2e;
-  --c-quests: #6f7f00; --c-route: #3f8f16; --c-supplies: #676a9c; --c-items: #676a9c; --c-kills: #c23a4c; --acfill: #b4cf2a; --acfill2: #d3e65a; --in: #fff; --ft: rgba(207,210,236,.88);
+  --c-quests: #6f7f00; --c-route: #3f8f16; --c-supplies: #676a9c; --c-items: #676a9c; --c-kills: #c23a4c; --acfill: #b4cf2a; --acfill2: #d3e65a; --in: #fff;
   --page: url("bg/garden.png") center bottom/1024px 320px repeat-x, linear-gradient(180deg, #b9bde2, #d6d9f1 700px, #c3c7e8) #cfd2ec; }
-body.st10.light .logo + .title small, body.st10.light header :is(.sel-count, .mylv) { color: #fff; }
+body.st10.light .logo + .title small, body.st10.light header .sel-count { color: #fff; }
+body.st10.light .acct-menu { --muted: #474b72; }
 
 /* ---- backgrounds, as on damagecheck.it ---- */
 body { --tglow: 0 0 3px var(--bg), 0 0 8px var(--bg), 0 0 16px var(--bg), 0 0 26px var(--bg); }
@@ -222,4 +222,4 @@ body.st6.lt #st6bg .grid::before{background-image:linear-gradient(rgba(224,22,14
 @media (max-width: 860px) { .sttab { padding: 8px 2px; font-size: 11px; } .styletab.open .stmenu { display: grid; grid-template-columns: 1fr 1fr; } .stmenu button { width: 34px; height: 34px; } }
 /* wider letters in some styles: the page itself must not slide sideways on a phone */
 .field select { max-width: 100%; min-width: 0; }
-@media (max-width: 860px) { .nav { overflow-x: auto; } body.st2 .hdr-right { flex-wrap: wrap; justify-content: flex-end; } .field { max-width: 100%; } .pill { white-space: normal; } .stop > * { min-width: 0; } }
+@media (max-width: 860px) { .nav { overflow-x: auto; } .field { max-width: 100%; } .pill { white-space: normal; } .stop > * { min-width: 0; } }

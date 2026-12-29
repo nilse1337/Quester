@@ -258,8 +258,36 @@
     if (xmasOn()) return;
     clearInterval(xmasTimer);
     box.querySelector('[data-st="9"]').remove();
+    document.getElementById("xlights")?.remove();
     if (cur === "9") { put("style", (cur = "1")); apply(); }
   };
   const xmasTimer = setInterval(xmasEnd, 60e3); // every minute: one long timer would run late on a computer that slept
   xmasEnd();
+
+  // Christmas lights hanging from the top bar, taken over from src/page2.html of Damagecheck-test: MapleStory's miniature bulbs
+  // from maplestory.io, a glowing dot if one can't load. This script runs before the header exists.
+  addEventListener("DOMContentLoaded", () => {
+    if (!xmasOn()) return;
+    const el = document.createElement("div");
+    el.id = "xlights";
+    el.setAttribute("aria-hidden", "true");
+    document.querySelector("header").append(el);
+    const BULBS = [[3992013, "#ff4d4d"], [3992015, "#ffd84d"], [3992016, "#4dff7a"], [3992014, "#4da6ff"], [3992011, "#ff7ad9"], [3992012, "#ffa04d"]];
+    new ResizeObserver(() => {
+      const w = el.clientWidth, n = Math.max(2, Math.round(w / (innerWidth < 700 ? 52 : 64))), step = w / n;
+      let path = "M0 4", html = "";
+      for (let i = 0; i < n; i++) {
+        const [id, c] = BULBS[i % BULBS.length];
+        path += ` Q${(i + 0.5) * step} 28 ${(i + 1) * step} 4`;
+        html += `<img class="b${i % 2 ? " alt" : ""}" style="left:${(i + 0.5) * step}px;--c:${c}" src="https://maplestory.io/api/GMS/83/item/${id}/iconRaw" alt="">`;
+      }
+      el.innerHTML = `<svg viewBox="0 0 ${w} 30" preserveAspectRatio="none"><path d="${path}" fill="none" stroke="#2f5d3a" stroke-width="2"/></svg>${html}`;
+      for (const im of el.querySelectorAll("img")) im.onerror = () => {
+        const s = document.createElement("span");
+        s.className = im.className;
+        s.style.cssText = im.style.cssText;
+        im.replaceWith(s);
+      };
+    }).observe(el);
+  });
 })();
