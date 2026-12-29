@@ -146,7 +146,7 @@ body.st10 .nav a.on { background: none; box-shadow: none; color: #f4f86a; border
 body.st10.light { --bg: #cfd2ec; --panel: #eef0fc; --panel2: #dfe2f6; --line: #c0c4e4; --line2: #979cca; --text: #23254a; --muted: #474b72; --dim: #565a82; --accent: #4d5900; --accent2: #7d4700; --good: #0a6340; --warn: #7d4700; --bad: #ad1a2e;
   --c-quests: #6f7f00; --c-route: #3f8f16; --c-supplies: #676a9c; --c-items: #676a9c; --c-kills: #c23a4c; --acfill: #b4cf2a; --acfill2: #d3e65a; --in: #fff;
   --page: url("bg/garden.png") center bottom/1024px 320px repeat-x, linear-gradient(180deg, #b9bde2, #d6d9f1 700px, #c3c7e8) #cfd2ec; }
-body.st10.light .logo + .title small, body.st10.light header .sel-count { color: #fff; }
+body.st10.light header .title small, body.st10.light header .sel-count { color: #fff; }
 body.st10.light .acct-menu { --muted: #474b72; }
 
 /* ---- backgrounds, as on damagecheck.it ---- */

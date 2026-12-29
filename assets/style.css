@@ -27,6 +27,19 @@ header {
   padding: 10px 20px; background: color-mix(in srgb, var(--bg) 90%, transparent);
   backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
 }
+/* the icon of the site opens a list of our other sites; the same list is on damagecheck.it (its src/page2.html) */
+header .logo{width:auto;height:42px;display:flex;align-items:center;gap:5px;padding:0 6px 0 3px;border:1px solid transparent;border-radius:10px;background:none;color:var(--muted);cursor:pointer;flex:none;filter:none}
+header .logo::after{content:"";width:6px;height:6px;margin-top:-3px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}
+header .logo:is(:hover,[aria-expanded=true]){background:var(--panel2);border-color:var(--line2);color:var(--text)}
+header .logo[aria-expanded=true]::after{transform:translateY(3px) rotate(225deg)}
+#siteMenu{position:absolute;z-index:3;min-width:270px;padding:8px;border:1px solid var(--line2);border-radius:12px;background:linear-gradient(var(--popbg,var(--panel)),var(--popbg,var(--panel))) var(--bg);box-shadow:0 14px 34px #0009}
+html body > header.smenu{z-index:30!important}body.st10.light #siteMenu{--accent:#566900;--muted:#4a4d78}
+#siteMenu[hidden],#siteMenu [hidden]{display:none!important}
+#siteMenu a{display:flex;align-items:center;gap:14px;padding:11px 12px;border-radius:8px;color:var(--text);text-decoration:none}
+#siteMenu a:is(:hover,:focus-visible){background:color-mix(in srgb,var(--text) 10%,transparent)}
+#siteMenu .si{flex:none;width:36px;font-size:27px;line-height:36px;text-align:center}#siteMenu img{display:block;width:36px;height:36px;image-rendering:pixelated}
+#siteMenu b{display:block;font:400 12px/1.4 "Press Start 2P",monospace}#siteMenu b i{font-style:normal;color:var(--accent)}
+#siteMenu small{display:block;margin-top:3px;font-size:12px;color:var(--muted)}
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); }
 .logo { font-size: 26px; filter: drop-shadow(0 2px 6px #f59e0b55); }
 .title { display: flex; flex-direction: column; line-height: 1.2; }
@@ -257,7 +270,7 @@ body.light .to-light, body:not(.light) .to-dark, .sfs { display: none; }
 }
 @media (max-width: 860px) { body:is(.st2, .st10) .sf-links > * { font-size: 11px; letter-spacing: -.04em; padding: 6px 2px; } }
 @media (min-width: 861px) and (max-width: 1199px) { .sf-brand, .sf-kofi .sfl { display: none; } .sf-links { flex: 1; justify-content: space-between; gap: 6px 8px; } }   /* the links on one line */
-@media (min-width: 861px) and (max-width: 1360px) { body.st2 .sf-brand { display: none; } body.st2 .sf-links { flex: 1; justify-content: space-between; gap: 6px 8px; } }
+@media (min-width: 861px) and (max-width: 1360px) { body.st2 .sf-brand { display: none; } body.st2 .sf-links { flex: 1; justify-content: space-between; gap: 6px 8px; } body.st2 .nav a { padding-inline: 7px; } }
 @media (min-width: 861px) and (max-width: 960px) { body:is(.st2, .st10) .sf-links { font-size: 11px; } }
 @media (max-width: 430px) { .sf-links > * { font-size: 11px; padding: 6px 2px; } }
 @media (max-width: 430px) { body:is(.st2, .st10) .sf-links > * { font-family: Arial, sans-serif; letter-spacing: 0; } }   /* their own letters are too wide */

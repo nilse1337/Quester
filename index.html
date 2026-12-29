@@ -25,8 +25,9 @@
   </div>
   <script src="assets/styles.js"></script>
   <header>
+    <button type="button" class="logo" id="siteBtn" title="Switch site" aria-label="Switch site" aria-expanded="false">📜</button>
+    <nav id="siteMenu" aria-label="Our other sites" hidden><a href="../"><span class="si"><img src="assets/site-damagecheck.png" alt=""></span><span><b>damagecheck<i>.it</i></b><small>Damage, gear and monsters</small></span></a><a href="../party-finder/" hidden><span class="si"><img src="assets/site-party.png" alt=""></span><span><b>party-finder<i>.it</i></b><small>Find people to play with</small></span></a></nav>
     <a class="brand" href="#quests">
-      <span class="logo">📜</span>
       <span class="title"><b class="pxbrand">quester<i>.it</i></b><small>MS Classic Quest Planner</small><small class="sel-count" id="selCount">0 selected</small></span>
     </a>
     <nav class="nav" id="nav">
@@ -42,6 +43,14 @@
       <button class="btn" id="settingsBtn" title="Settings: see your done quests and undo them" aria-label="Settings">⚙️</button>
     </div>
   </header>
+  <script>
+  { const b = document.getElementById("siteBtn"), m = document.getElementById("siteMenu");
+  if (location.hostname !== "damagecheck.it") m.lastElementChild.hidden = false;   // the party finder is only on the test site so far
+  const shut = () => { m.hidden = true; m.parentNode.classList.remove("smenu"); b.setAttribute("aria-expanded", "false"); };
+  b.onclick = () => { if (!m.hidden) return shut(); m.hidden = false; m.parentNode.classList.add("smenu"); b.setAttribute("aria-expanded", "true"); m.style.left = b.offsetLeft + "px"; m.style.top = b.offsetTop + b.offsetHeight + 6 + "px"; };
+  document.addEventListener("pointerdown", e => { if (!m.contains(e.target) && !b.contains(e.target)) shut(); }, true);
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !m.hidden){ shut(); b.focus(); } }); }
+  </script>
 
   <main>
     <!-- QUESTS -->
