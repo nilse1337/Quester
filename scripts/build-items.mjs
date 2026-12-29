@@ -31,7 +31,7 @@ const code = [
   cut("droplist.js", "const itemKind", "\n"), cut("droplist.js", "const SC_RATE", "\n"), cut("droplist.js", "const itemJobs", "\n"),
   cut("page2.html", "const MSI", "const msLab"), cut("droplist.js", "function itemHtml", "/* ---- the map window"),
   // the window without its page: only the stat block is kept
-  `let stats; const winHead = () => "", itemPic = winHead, priceChip = winHead, priceOf = winHead, dropMobs = () => [], statBlock = (big, rows) => { stats = { big, rows }; return ""; };
+  `let stats; const winHead = () => "", itemPic = winHead, priceBlock = winHead, priceOf = winHead, dropMobs = () => [], statBlock = (big, rows) => { stats = { big, rows }; return ""; };
    S.level = 999; DROPS.d = { m: dropMerge(drops, tracker) }; DROPS.st = "ok";
    const known = dropItems(), byName = new Map([...known.values()].map((x) => [x.name, x]));
    // scrolls that site keeps out of its list still have their stats there
