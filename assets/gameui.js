@@ -10,7 +10,8 @@ const isOrange = (d, i) => d[i] > 200 && d[i + 1] > 90 && d[i + 1] < 175 && d[i 
 const TABS = [["available", 0.03, 0.29], ["progress", 0.34, 0.59], ["completed", 0.64, 0.89]];
 
 // The list in the quest window: a red line with the tabs above it and a white list under it.
-// Returns {x, y, w, h, tab}: the part with the quest names, and the open tab (null if unsure).
+// Returns {x, y, w, h, tab, label, win}: the part with the quest names, the open tab (white text on pink; null if unsure),
+// the box of its name and the whole window.
 export function findQuestList({ data: d, width, height }) {
   const at = (x, y) => (y * width + x) * 4;
   // Red runs of a row as [x, width]; a shared video can leave small holes in the line.
@@ -47,7 +48,7 @@ export function findQuestList({ data: d, width, height }) {
           if (isWhite(d, at(xx, yy))) white++;
         }
       if (white / n < 0.4) continue;
-      let tab = null, best = 0.3;
+      let tab = null, label = null, best = 0.3;
       for (const [name, a, b] of TABS) {
         let pink = 0, all = 0;
         for (let yy = Math.max(0, Math.round(y - w * 0.065)); yy < y - w * 0.015; yy++)
@@ -55,9 +56,12 @@ export function findQuestList({ data: d, width, height }) {
             all++;
             if (isPink(d, at(xx, yy))) pink++;
           }
-        if (pink / all > best) (best = pink / all), (tab = name);
+        if (pink / all > best) {
+          (best = pink / all), (tab = name);
+          label = { x: Math.round(x0 + w * a), y: Math.max(0, Math.round(y - w * 0.065)), w: Math.round(w * (b - a)), h: Math.max(1, Math.round(w * 0.05)) };
+        }
       }
-      return { x: Math.round(x0 + w * 0.157), y: top, w: Math.round(w * 0.75), h: end - top, tab };
+      return { x: Math.round(x0 + w * 0.157), y: top, w: Math.round(w * 0.75), h: end - top, tab, label, win: { x: x0, y: Math.max(0, Math.round(y - w * 0.1)), w, h: end - y + Math.round(w * 0.1) } };
     }
   }
   return null;

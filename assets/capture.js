@@ -93,14 +93,26 @@ export function prepare(source, vw, vh, crop) {
   const src = cut(source, { x: Math.round(c.x * vw), y: Math.round(c.y * vh), w: Math.max(1, Math.round(c.w * vw)), h: Math.max(1, Math.round(c.h * vh)) }, 1);
   const img = pen(src).getImageData(0, 0, src.width, src.height);
   const list = findQuestList(img), level = findLevel(img);
-  const pic = { tab: list?.tab || null, list: null, all: null, level: null, job: null };
+  const pic = { tab: list?.tab || null, found: !!list, label: null, list: null, all: null, level: null, job: null, beside: null };
+  // The colours of the rows as well: the row you click in the game lights up, and what it asks for is read then.
+  const rows = list && cut(src, list, 1);
   if (list) pic.list = flat(cut(src, list, Math.min(4, Math.max(1, 1000 / list.w))));
   else pic.all = whole(src);
+  if (list?.label) pic.label = flat(cut(src, list.label, 48 / list.label.h));
+  if (list) {
+    // What is next to the quest list: the game can show there what the clicked quest asks for.
+    const { x, y, w, h } = list.win, x0 = Math.max(0, x - w * 1.2), y0 = Math.max(0, y - w * 0.2);
+    pic.beside = () => {
+      const part = cut(src, { x: x0, y: y0, w: Math.min(src.width, x + w * 2.5) - x0, h: Math.min(src.height, y + h + w * 0.2) - y0 }, 1), g = pen(part);
+      g.fillRect(x - x0, y - y0, w, h);
+      return whole(part);
+    };
+  }
   if (level) {
     pic.level = digits(src, level.tiles);
     pic.job = flat(cut(src, level.job, 56 / level.job.h));
   }
-  pic.sig = signature([pic.list, pic.all, pic.level, pic.job].filter(Boolean));
+  pic.sig = signature([rows, pic.label, pic.list, pic.all, pic.level, pic.job].filter(Boolean));
   return pic;
 }
 
@@ -132,6 +144,11 @@ export async function readPicture(pic, onLoading) {
     return (await w.recognize(cv, {}, { text: true, blocks: true })).data;
   };
   const out = { tab: pic.tab, lines: [], job: null, level: null };
+  if (pic.label) {
+    // The name on the open tab says more than its place.
+    const name = (await text(pic.label, "7")).text;
+    out.tab = /avail/i.test(name) ? "available" : /progr/i.test(name) ? "progress" : /compl/i.test(name) ? "completed" : out.tab;
+  }
   if (pic.list) out.lines = (await text(pic.list, "6")).text.split(/\r?\n/);
   else {
     const all = await text(pic.all, "3");
@@ -146,6 +163,13 @@ export async function readPicture(pic, onLoading) {
     out.job = readCharacter((await text(pic.job, "7")).text).job || out.job;
   }
   return out;
+}
+
+// The text next to the quest list, as lines.
+export async function readBeside(pic) {
+  const w = await getReader();
+  await w.setParameters({ tessedit_pageseg_mode: "3", tessedit_char_whitelist: "" });
+  return segments((await w.recognize(pic.beside(), {}, { text: true, blocks: true })).data.blocks);
 }
 
 // Drag a box over the preview to read only that part; a click clears it.
