@@ -447,7 +447,7 @@ export function initProfile(ctx) {
 
   // ---- events ----
   const onClick = (e) => {
-    if (e.target === dlg || e.target.closest("[data-close]")) return dlg.close();
+    if ((e.target === dlg && view !== "sync") || e.target.closest("[data-close]")) return dlg.close();
     const a = e.target.closest("[data-pf]")?.dataset.pf;
     if (a === "sync") openSync();
     if (a === "next") showStep(at + 1);
@@ -544,6 +544,9 @@ export function initProfile(ctx) {
     readFiles([...e.dataTransfer.files]);
   });
   dlg.addEventListener("close", stopShare);
+  // Sync quests only closes with its ✕ (Niels, 29 Dec 2026), so a stray click or Esc never loses your place.
+  dlg.addEventListener("keydown", (e) => e.key === "Escape" && view === "sync" && e.preventDefault());
+  dlg.addEventListener("cancel", (e) => e.target === dlg && view === "sync" && e.preventDefault());
 
   function openSync() {
     // A new sync starts with fresh lists: those of the last one are out of date.
