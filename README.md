@@ -16,7 +16,7 @@ Tick several quests and press **Mark done** in the bottom bar to finish them all
 
 Quests can be sorted by level, quest name or NPC name and filtered by level, region and type.
 
-The site is static (plain HTML, CSS and JavaScript) and runs on GitHub Pages.
+The site is static (plain HTML, CSS and JavaScript) and runs at **[damagecheck.it/quester](https://damagecheck.it/quester/)**. That is a copy of `index.html`, `assets/` and `data/` in nilse1337/Mob-Filer (folder `quester/`), refreshed from `main` by its Action **Copy Quester** (`quester.yml`: every 15 minutes, or run it by hand). The old address, nilse1337.github.io/Quester, sends visitors on with their quests and login (`assets/move.js`), so keep GitHub Pages on in this repository.
 
 ## Data
 
@@ -44,7 +44,7 @@ It runs on a small Cloudflare Worker in `worker/` (the same idea as on damageche
 
 Everything is stored under the user's Discord id. The damagecheck.it admin panel has a **Quester** tab that lists these accounts and the quests each one finished: it calls `/admin/users` and `/admin/user?id=` with its own admin login, which this Worker checks at damagecheck-auth's `/me` (`DC_AUTH_URL`, `ADMIN_ORIGINS` in `worker/wrangler.toml`).
 
-The damagecheck.it character is read by the browser straight from `damagecheck-auth` (`assets/damagecheck.js`): Quester's login is followed by damagecheck's own login with the same Discord account, which sends its token back as `#dcauth=`. Quester only reads `/me` and `/data` there. `damagecheck-auth` must therefore allow the site Quester runs on; `https://nilse1337.github.io` is allowed, your own domain has to be added there too.
+The damagecheck.it character is read by the browser straight from `damagecheck-auth` (`assets/damagecheck.js`): Quester's login is followed by damagecheck's own login with the same Discord account, which sends its token back as `#dcauth=`. Quester only reads `/me` and `/data` there. `damagecheck-auth` must therefore allow the site Quester runs on; `https://damagecheck.it` is.
 
 One-time setup:
 
@@ -52,7 +52,7 @@ One-time setup:
 2. **Cloudflare:** create an API token with the template **Edit Cloudflare Workers** and note your **Account ID**.
 3. **GitHub:** under **Settings → Secrets and variables → Actions**, add `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`, then run **Actions → Deploy login worker**.
 
-The site expects the worker at `https://quester-auth.damagecheck.workers.dev` (`AUTH_URL` in `assets/account.js`). The sites that may log in are listed in `ALLOWED_ORIGINS` in `worker/wrangler.toml`; add your own domain there when you have one.
+The site expects the worker at `https://quester-auth.damagecheck.workers.dev` (`AUTH_URL` in `assets/account.js`). The sites that may log in are listed in `ALLOWED_ORIGINS` in `worker/wrangler.toml`.
 
 ## Development
 
@@ -76,6 +76,6 @@ cd worker && npx wrangler dev --port 8787   # login worker; in the browser conso
 ## Setup on GitHub
 
 1. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
-2. For your own domain: add it under **Settings → Pages → Custom domain** and point a `CNAME` DNS record to `nilse1337.github.io`.
+2. The site itself: the Action **Copy Quester** in nilse1337/Mob-Filer.
 
 Fan-made tool, not affiliated with Nexon. MapleStory is a trademark of Nexon.

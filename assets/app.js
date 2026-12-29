@@ -52,7 +52,9 @@ const selected = new Set(state.selected);
 const done = new Set(state.done);
 const stepsDone = new Set(state.stepsDone);
 const save = () => {
-  localStorage.setItem(STORE, JSON.stringify({ ...state, selected: [...selected], done: [...done], stepsDone: [...stepsDone] }));
+  try {
+    localStorage.setItem(STORE, JSON.stringify({ ...state, selected: [...selected], done: [...done], stepsDone: [...stepsDone] }));
+  } catch {} // full: the space is shared with damagecheck.it. The Discord account still gets the change
   ctxRef?.onSaved?.();
 };
 // What is kept in sync between devices when logged in (see account.js).
