@@ -46,6 +46,7 @@ jobs:
           node scripts/test-planner.mjs
           node scripts/test-drops.mjs
           node scripts/test-maps.mjs
+          node scripts/test-items.mjs
           node scripts/test-ocr-match.mjs
           node scripts/test-inventory.mjs
           node scripts/test-gameui.mjs

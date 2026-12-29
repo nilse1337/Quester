@@ -16,9 +16,9 @@ import { pathToFileURL } from "node:url";
 const SITE = "https://damagecheck.it";
 const nameKey = (s) => s.trim().toLowerCase().replace(/’/g, "'");
 
-// Returns {itemId: {mobId: chance}} for the items quests need; chance 0 = not known.
+// Returns {itemId: {mobId: chance}} for the items quests need or hand out; chance 0 = not known.
 export function mergeDrops(data, rates, listed, tracker) {
-  const need = new Set(data.quests.flatMap((q) => q.need.filter((n) => n.k === "item").map((n) => n.id)));
+  const need = new Set(data.quests.flatMap((q) => [...q.need.filter((n) => n.k === "item").map((n) => n.id), ...(q.get || []).map(([id]) => id)]));
   const out = {};
   const set = (item, mob, p) => {
     if (!need.has(item) || !data.mobs[mob]) return;
@@ -60,7 +60,7 @@ async function main() {
   // Keep the old timestamp when nothing changed, so the daily job only commits real changes.
   if (JSON.stringify(drops) === JSON.stringify(data.drops)) return console.log("no drop changes");
   await writeFile(file, JSON.stringify({ ...data, updated: new Date().toISOString(), drops }));
-  console.log(`wrote ${file}: drops for ${Object.keys(drops).length} quest items`);
+  console.log(`wrote ${file}: drops for ${Object.keys(drops).length} quest items and rewards`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href)

@@ -10,7 +10,8 @@ import { initProfile } from "./profile.js";
 import { initWelcome } from "./welcome.js";
 import { initFeedback } from "./feedback.js";
 import { initFooter } from "./footer.js";
-import { WORLDS, loadPrices, priceOf } from "./prices.js";
+import { initItems } from "./items.js";
+import { WORLDS, loadPrices, priceOf, tradeable } from "./prices.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -115,12 +116,18 @@ const rewardFrom = (id) => {
 let prices = null;
 const world = () => (WORLDS[state.world] ? state.world : "windia");
 const meso = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0).replace(/\.0$/, "")}m` : n >= 1e4 ? `${Math.round(n / 1e3)}k` : fmt(Math.round(n)));
+const priceLine = (p, count) => `💰 ~${meso(p.each)}${count > 1 ? ` each · ~${meso(p.each * count)} for ${fmt(count)}` : ""}`;
+// What pops up behind a reward; nothing as long as there are no prices at all.
+function priceText(id, name, count) {
+  const p = priceOf(prices, world(), id, name);
+  return p ? priceLine(p, count) : prices && (tradeable(id) ? "No price yet" : "Can't be traded");
+}
 // "💰 ~120 each · ~6,000 for 50", or nothing when the item has no usual price.
 function priceTag(id, name, count) {
   const p = priceOf(prices, world(), id, name);
   if (!p) return "";
   const tip = `Usual price on the ${WORLDS[world()]} Free Market, ${p.sold ? "from sales" : "from listings"}: ${p.sales} sold and ${p.listings} listed this week. Prices from Cozy Markets.`;
-  return `<a class="price" href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(tip)}">💰 ~${meso(p.each)}${count > 1 ? ` each · ~${meso(p.each * count)} for ${fmt(count)}` : ""}</a>`;
+  return `<a class="price" href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(tip)}">${priceLine(p, count)}</a>`;
 }
 
 // A map name that shows directions on hover and opens "Where am I?" on click.
@@ -192,6 +199,8 @@ function rewardTotals(ids) {
   }
   return t;
 }
+// A reward item: a click opens its window, mouse-over shows its price (see items.js).
+const itemPill = ([i, c]) => `<button class="pill" data-item="${i}" data-count="${c}">${itemIcon(i)}${fmt(c)}× ${esc(data.items[i] || i)}</button>`;
 function rewardLine(t) {
   const n = [...t.items.values()].reduce((a, b) => a + b, 0);
   return [
@@ -431,7 +440,8 @@ function questDialog(id) {
         })
         .join("")}</ul>`
     : `<p class="muted">No items or monsters needed.</p>`;
-  const rewards = [q.exp && `${fmt(q.exp)} EXP`, q.meso && `${fmt(q.meso)} mesos`, q.fame && `+${q.fame} fame`, ...q.get.map(([i, c]) => `${c}× ${data.items[i] || i}`)].filter(Boolean);
+  const rewards = [q.exp && `${fmt(q.exp)} EXP`, q.meso && `${fmt(q.meso)} mesos`, q.fame && `+${q.fame} fame`].filter(Boolean);
+  const gets = q.get.filter(([, c]) => c > 0);
   const dlg = $("#questDlg");
   dlg.innerHTML = `<div class="dhead">${npcImg(q.npc)}<div><h3>${esc(q.name)}</h3><div class="muted">Lv ${q.lv} · ${esc(regionName(q.region))}${q.chain ? ` · part of “${esc(q.chain)}”` : ""}</div></div><button class="btn ghost" data-close>✕</button></div>
     <div class="dnpcs">
@@ -441,7 +451,7 @@ function questDialog(id) {
     ${q.desc ? `<p class="muted">${esc(q.desc)}</p>` : ""}
     <b>Needs</b>${needs}
     ${pre.length ? `<b>Requires first</b><ul>${pre.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
-    ${rewards.length ? `<b>Rewards</b><p>${esc(rewards.join(" · "))}</p>` : ""}
+    ${rewards.length || gets.length ? `<b>Rewards</b><p>${esc(rewards.join(" · "))}</p>${gets.length ? `<div class="rwitems">${gets.map(itemPill).join("")}</div>` : ""}` : ""}
     <div class="row">${done.has(id) ? "" : `<label class="chip ${selected.has(id) ? "on" : ""}" data-toggle="${id}">${selected.has(id) ? "Selected" : "Select this quest"}</label>`}
     <label class="chip ${done.has(id) ? "on" : ""}" data-donetoggle="${id}">${done.has(id) ? "✔ Done" : "Mark as done"}</label></div>`;
   if (!dlg.open) dlg.showModal();
@@ -476,7 +486,7 @@ function renderRoute() {
     rw.items.size
       ? `<div class="rwitems">${[...rw.items]
           .sort((a, b) => (data.items[a[0]] || "").localeCompare(data.items[b[0]] || ""))
-          .map(([i, c]) => `<span class="pill">${itemIcon(i)}${fmt(c)}× ${esc(data.items[i] || i)}</span>`)
+          .map(itemPill)
           .join("")}</div>`
       : ""
   }</div>`;
@@ -616,6 +626,7 @@ function selectionChanged() {
 async function boot() {
   const read = async (file) => (await fetch(file, { cache: "no-cache" })).json();
   const dcMapsLoad = read("data/maps.json").catch(() => ({ marks: {}, maps: {} })); // without it the maps are Quester's own
+  const dcItemsLoad = read("data/items.json").catch(() => ({ icons: {}, items: {} })); // without it the item windows have no stats
   data = await read("data/quester.json");
   P = createPlanner(data);
   regionName = (r) => data.regions[r] || r || "Other";
@@ -627,14 +638,15 @@ async function boot() {
   reopenHidden();
 
   const ctx = {
-    data, dcMaps: await dcMapsLoad, P, state, selected, done, save, setSel, setDone, setLevel, selectionChanged, esc, fmt, $,
+    data, dcMaps: await dcMapsLoad, dcItems: await dcItemsLoad, P, state, selected, done, save, setSel, setDone, setLevel, selectionChanged, esc, fmt, $,
     npcImg, mobIcon, itemIcon, mapLink, mapAttrs, mapName, minimap, regionName, isEvent, isRepeat, questTags,
-    showQuest: questDialog,
+    showQuest: questDialog, priceTag, priceText, rewardFrom,
   };
   ctxRef = ctx;
   Object.assign(ctx, { syncData, applySynced });
   initMapView(ctx);
   initMapTip(ctx);
+  initItems(ctx);
   here = initHere(ctx);
   scan = initScan(ctx);
   initProfile(ctx);
@@ -776,7 +788,7 @@ async function boot() {
       sd.title = on ? "Open this step again" : "Collapse this step";
       return;
     }
-    const info = e.target.closest("#page-route [data-info], #page-here [data-info], #page-supplies [data-info], #questDlg [data-info], #scanPanel [data-info]");
+    const info = e.target.closest("#page-route [data-info], #page-here [data-info], #page-supplies [data-info], #questDlg [data-info], #itemDlg [data-info], #scanPanel [data-info]");
     if (info) {
       e.preventDefault();
       questDialog(info.dataset.info);
