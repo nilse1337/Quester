@@ -9,7 +9,7 @@ const HUBS = [
 ];
 
 export function initMapTip(ctx) {
-  const { data, P, esc, npcImg, mobIcon, minimap, regionName, $ } = ctx;
+  const { data, P, esc, npcImg, npcLink, thing, mobIcon, minimap, regionName, $ } = ctx;
 
   // town map ids: the lowest id that carries the town's exact name
   const hubs = [];
@@ -43,7 +43,7 @@ export function initMapTip(ctx) {
     return best;
   }
 
-  const npcFace = (n) => `<span class="face" title="${esc(n)}">${npcImg(n, "npcmini")}<small>${esc(n)}</small></span>`;
+  const npcFace = (n) => npcLink(n, `${npcImg(n, "npcmini")}<small>${esc(n)}</small>`, "face");
 
   // Directions as a vertical list; maps with NPCs show them as landmarks.
   function routeBox(id, { max = 12, links = false } = {}) {
@@ -76,7 +76,7 @@ export function initMapTip(ctx) {
         <div class="mt-route">${routeBox(id)}</div>
         <div>
           ${npcs.length ? `<div class="mt-row"><span class="k">NPCs</span>${npcs.slice(0, 8).map(npcFace).join("")}</div>` : ""}
-          ${mobs.length ? `<div class="mt-row"><span class="k">Monsters</span>${mobs.map((x) => `<span class="pill">${mobIcon(x)}${esc(data.mobs[x]?.name || x)} <small>Lv ${data.mobs[x]?.level ?? "?"}</small></span>`).join("")}</div>` : ""}
+          ${mobs.length ? `<div class="mt-row"><span class="k">Monsters</span>${mobs.map((x) => thing("mob", x, `${mobIcon(x)}${esc(data.mobs[x]?.name || x)} <small>Lv ${data.mobs[x]?.level ?? "?"}</small>`, "pill")).join("")}</div>` : ""}
         </div>
       </div>
       <div class="mt-foot muted small">Scroll the map to look around · click it for the whole map</div>`;
@@ -165,6 +165,7 @@ export function initMapTip(ctx) {
   });
   document.addEventListener("click", (e) => {
     if (!tip.contains(e.target) && e.target.closest?.("[data-map]")) close();
+    if (tip.contains(e.target) && e.target.closest("[data-mob], [data-npc]")) close();
   });
 
   Object.assign(ctx, { townRoute, routeBox, npcsByMap, mobsOn, npcFace });
