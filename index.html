@@ -24,6 +24,8 @@
     <button class="fbtab" id="feedbackBtn" title="Something wrong on Quester? Tell us"><span aria-hidden="true">💬</span> Feedback</button>
   </div>
   <script src="assets/styles.js"></script>
+  <nav id="siteSw" aria-label="Our sites"><a href="../">🍁 Damage Check</a><a href="./" aria-current="page">📜 Quester</a><a href="../party-finder/" hidden>⚔️ Party Finder</a></nav>
+  <script>if (location.hostname !== "damagecheck.it") document.querySelector("#siteSw [hidden]").hidden = false;   // the party finder is only on the test site so far</script>
   <header>
     <a class="brand" href="#quests">
       <span class="logo">📜</span>
