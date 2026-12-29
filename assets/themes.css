@@ -8,7 +8,7 @@ body:not(.st1) { background: var(--page, var(--bg)); font-family: var(--bf); }
 body:not(.st1) header { background: var(--hd); border-bottom: var(--hdb); }
 body:not(.st1) :is(.sechead b, h2, h3, .tile .v, .dc-name) { font-family: var(--df) !important; }
 body:not(.st1) .sechead b { color: var(--sct, var(--text)); text-shadow: var(--tedge, 0 0 0 transparent), var(--tglow); }
-body:not(.st1) .sh-sub, body:not(.st1) .qgroup :is(.gtitle, .gprog) { text-shadow: var(--tglow); }
+body:not(.st1) .sh-sub { text-shadow: var(--tglow); }
 body:not(.st1, .st9) .sechead b::after { content: none; }
 body:not(.st1) :is(.panel, .q, .stop, .tile) { background: var(--pbg, var(--panel)); border: var(--pw, 1px) solid var(--pbd, var(--line)); box-shadow: var(--psh, none); }
 body:not(.st1) :is(.q, .stop) { background: var(--row, var(--panel)); box-shadow: none; }

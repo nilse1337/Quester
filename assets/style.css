@@ -128,7 +128,7 @@ main { min-height: calc(100dvh - var(--headH, 67px) - var(--footH, 62px) - 12px)
 .lvl input, .field input, .field select { background: var(--panel2); border: 1px solid var(--line2); border-radius: 8px; padding: 5px 8px; color: var(--text); }
 
 /* quest list */
-.qlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; }
+.qlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 10px; margin-top: 14px; padding: 10px 14px 14px; }
 .qgroup { grid-column: 1 / -1; margin: 12px 2px 0; font-family: var(--hf); font-size: 15px; color: var(--muted); display: flex; gap: 10px; align-items: center; }
 .qgroup button { font-size: 11.5px; padding: 3px 8px; }
 .q {
@@ -544,6 +544,7 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
   header .mylv { margin-right: auto; padding-left: 8px; white-space: nowrap; }
   .hdr-right .acct { position: absolute; right: 10px; top: 8px; }
   main { padding: 4px 12px 30px; }
+  .qlist { padding: 8px; }
   .summary { grid-template-columns: repeat(2, 1fr); }
   .supplies { grid-template-columns: 1fr; }
   .sechead b { font-size: 20px; }
