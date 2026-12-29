@@ -8,7 +8,10 @@ export function initFooter(ctx) {
 
   // The top bar on a phone: the tabs and the buttons stay on screen, the name above them scrolls away.
   const head = $("header");
-  new ResizeObserver(() => head.style.setProperty("--hide", `${Math.max(0, $("#nav").offsetTop - 6)}px`)).observe(head);
+  new ResizeObserver(() => {
+    head.style.setProperty("--hide", `${Math.max(0, $("#nav").offsetTop - 6)}px`);
+    document.documentElement.style.setProperty("--headH", `${head.offsetHeight}px`);
+  }).observe(head);
   $("#helpBtn").onclick = () => ctx.openWelcome();
 
   foot.addEventListener("click", (e) => {

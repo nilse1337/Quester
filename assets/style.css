@@ -65,7 +65,8 @@ header .mylv { height: 40px; padding: 3px 4px 3px 12px; border: 1px solid var(--
 @media (min-width: 1361px) { header { padding-inline: calc((100% - 1280px) / 2 + 22px); } }
 
 /* generic */
-main { max-width: 1280px; margin: 0 auto; padding: 8px 22px 40px; }
+/* on a short page the footer still stands at the bottom of the screen */
+main { min-height: calc(100dvh - var(--headH, 67px) - var(--footH, 62px) - 12px); max-width: 1280px; margin: 0 auto; padding: 8px 22px 40px; }
 .page { display: none; }
 .page.on { display: block; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
@@ -233,7 +234,7 @@ body.light .to-light, body:not(.light) .to-dark, .sfs { display: none; }
 .sf-legal { margin-top: 2px; font-size: 11.5px; line-height: 1.5; opacity: .8; }
 .sf-legal a { color: inherit; }
 @media (max-width: 860px) {
-  .sitefoot { margin-top: 16px; padding: 6px 10px calc(4px + env(safe-area-inset-bottom)); -webkit-mask: none; mask: none; }
+  .sitefoot { padding: 6px 10px calc(4px + env(safe-area-inset-bottom)); -webkit-mask: none; mask: none; }
   .sfgap { background: var(--bg); }
   .sf-brand, .sfl, .sfe { display: none; }
   .sfs { display: inline; }
