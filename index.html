@@ -25,6 +25,7 @@
   </div>
   <script src="assets/styles.js"></script>
   <header>
+    <a class="backdc" href="https://damagecheck.it/" aria-label="Go back to Damage Check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5l-7 7 7 7M4 12h16"/></svg></a>
     <a class="brand" href="#quests">
       <span class="logo">📜</span>
       <span class="title"><b class="pxbrand">quester<i>.it</i></b><small>MS Classic Quest Planner</small><small class="sel-count" id="selCount">0 selected</small></span>
@@ -245,6 +246,7 @@
       <li><b>Where to gather other items</b>: Hidden Street and henesys.gg</li>
       <li><b>Pictures</b>: maplestory.io</li>
     </ul>
+    <p class="muted" id="dataInfo">loading data…</p>
   </dialog>
   <dialog id="legalDlg" class="panel" aria-labelledby="legalTitle">
     <div class="sethead"><h3 id="legalTitle">Disclaimer</h3><button class="btn ghost" data-close title="Close" aria-label="Close">✕</button></div>
@@ -253,10 +255,18 @@
     <p>Privacy: your quests and level are saved in your browser. When you log in with Discord they are also saved to your account, so you have them on every device. Scans of your game are read on your own device.</p>
   </dialog>
 
+  <dialog id="kofiDlg" class="panel" aria-labelledby="kofiTitle">
+    <div class="sethead"><h3 id="kofiTitle">☕ Support Damage Check</h3><button class="btn ghost" data-close title="Close" aria-label="Close">✕</button></div>
+    <p class="note">The tool is free. If it helped you, a coffee keeps it updated. Thank you!</p>
+    <div id="costNow" hidden><b></b> of the website costs this month<i class="costbar"><i></i></i></div>
+    <div id="kofiFrame"></div>
+    <p class="note"><a href="https://ko-fi.com/damagecheck" target="_blank" rel="noopener">Open Ko-fi in a new tab ↗</a></p>
+  </dialog>
+
   <i class="sfgap" aria-hidden="true"></i>
   <footer class="sitefoot">
     <div class="sf-row">
-      <span class="sf-brand">Quester</span>
+      <span class="sf-brand">MS Classic Damage Check</span>
       <nav class="sf-links" aria-label="About this site">
         <button type="button" id="footTheme"><span class="to-light">☀ Light</span><span class="to-dark">🌙 Dark</span></button>
         <button type="button" id="footHelp"><span class="sfe">❓ </span>Help</button>
@@ -264,10 +274,12 @@
         <button type="button" data-feedback="idea"><span class="sfe">💡 </span><span class="sfl">Give a s</span><span class="sfs">S</span>uggestion</button>
         <button type="button" data-foot="aboutDlg">About<span class="sfl"> &amp; credits</span></button>
         <button type="button" data-foot="legalDlg">Disclaimer</button>
-        <a class="sf-kofi" href="https://ko-fi.com/damagecheck" target="_blank" rel="noopener">☕ <span class="sfl">Support me on </span>Ko-fi</a>
+        <a class="sfadv" href="https://damagecheck.it/#advertise">Advertise</a>
+        <a href="https://damagecheck.it/api/">API</a>
+        <a class="sf-kofi" href="https://ko-fi.com/damagecheck" target="_blank" rel="noopener"><span>☕ <span class="sfl">Support me on </span>Ko-fi</span><i class="costbar" hidden><i></i></i></a>
       </nav>
     </div>
-    <div class="sf-legal">© 2026 Quester · Fan-made tool, not affiliated with Nexon. MapleStory is a trademark of Nexon. · <a href="https://damagecheck.it" target="_blank" rel="noopener">damagecheck.it</a> · <span id="dataInfo">loading data…</span></div>
+    <div class="sf-legal">© 2026 MS Classic Damage Check · damagecheck.it · Fan-made tool, not affiliated with Nexon. MapleStory is a trademark of Nexon. All <a href="https://damagecheck.it/monster/">monsters</a>, <a href="https://damagecheck.it/item/">items</a> and <a href="https://damagecheck.it/map/">maps</a></div>
   </footer>
 
   <script type="module" src="assets/app.js"></script>

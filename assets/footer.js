@@ -1,5 +1,7 @@
 // The footer of damagecheck.it. Light / Dark is the button of the Style tab, Help is the welcome window,
 // Contact and Suggestion are the feedback window.
+import { DC_URL } from "./damagecheck.js";
+
 export function initFooter(ctx) {
   const { $ } = ctx;
   const foot = $(".sitefoot");
@@ -22,7 +24,24 @@ export function initFooter(ctx) {
     else if (b.dataset.feedback) ctx.openFeedback(b.dataset.feedback === "idea");
     else $(`#${b.dataset.foot}`).showModal();
   });
-  for (const id of ["#aboutDlg", "#legalDlg"]) {
+  $(".sf-kofi").onclick = (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    if (!$("#kofiFrame").firstChild) $("#kofiFrame").innerHTML = '<iframe src="https://ko-fi.com/damagecheck/?hidefeed=true&widget=true&embed=true&preview=true" title="Ko-fi"></iframe>';
+    $("#kofiDlg").showModal();
+  };
+  // How much of this month's website costs came in; without an answer the bar stays away.
+  fetch(`${DC_URL}/online`).then((r) => r.json()).then((d) => {
+    if (!d.goal) return;
+    const money = (n) => (n > 999 ? +n.toPrecision(3) : n || 0).toLocaleString("en", { style: "currency", currency: d.cur || "EUR", maximumFractionDigits: 0 });
+    const text = `${money(d.got)} of ${money(d.goal)}`;
+    document.documentElement.style.setProperty("--cost", `${Math.min(100, ((d.got || 0) / d.goal) * 100)}%`);
+    $("#costNow b").textContent = text;
+    $(".sf-kofi").title = `${text} of the website costs this month`;
+    $("#costNow").hidden = $(".sf-kofi .costbar").hidden = false;
+  }).catch(() => {});
+
+  for (const id of ["#aboutDlg", "#legalDlg", "#kofiDlg"]) {
     $(id).addEventListener("click", (e) => {
       if (e.target === e.currentTarget || e.target.closest("[data-close]")) e.currentTarget.close();
     });
