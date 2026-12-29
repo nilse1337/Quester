@@ -73,23 +73,21 @@ export function initProfile(ctx) {
     const opt = (j) => `<option ${state.profile?.job === j ? "selected" : ""}>${esc(j)}</option>`;
     const classes = [...new Set(Object.values(JOBS))];
     dlg.innerHTML = `<div class="sethead"><h3>📋 Sync quests</h3><button class="btn ghost" data-close title="Close">✕</button></div>
-      <div class="note">Quester can't look into the game. You show or tick the quests you are doing now, and Quester marks the rest up to your level as done.</div>
       <div class="pf-step"><b><i>1</i> Fill in your character</b>
-        <div class="note">The level and job your character has in the game right now.</div>
         <div class="row"><label class="field">Level <input id="pfLevel" type="number" min="1" max="200" value="${state.level}"></label>
         <label class="field">Job <select id="pfJob"><option value="">Choose your job</option>${classes
           .map((c) => (c === "Beginner" ? opt(c) : `<optgroup label="${c}">${Object.keys(JOBS).filter((j) => JOBS[j] === c).map(opt).join("")}</optgroup>`))
           .join("")}</select></label></div><div class="note" id="pfFrom">${fromDc()}</div></div>
       <div class="pf-step"><b><i>2</i> Let Quester read your quest log</b> <span class="muted small">optional</span> <button class="btn small pf-reset" data-tut="shots">❓ Show me how</button>
-        <div class="note">Open your <b>quest log</b> in the game on the <b>In Progress</b> tab. Then paste a screenshot of it, or share your game window and scroll through the list. Quester ticks the quests it reads, and fills in your level and job if the bar at the bottom of the game is in view. Pictures stay on your own device. Rather do it by hand? Go on to step 3.</div>
+        <ul class="note"><li>Open your quest log on the tab <b>In Progress</b></li><li>Paste a screenshot or share your game window</li></ul>
         <div class="row"><button class="btn" data-pf="files">🖼️ Add screenshots</button><button class="btn" data-pf="share">🖥️ Share game window</button><span class="muted small">or paste with Ctrl+V</span>
           <input id="pfFiles" type="file" accept="image/*" multiple hidden></div>
         <div id="pfShare" hidden><div class="scan-stage" id="pfStage"><video id="pfVideo" muted playsinline></video><div class="scan-crop" id="pfCrop" hidden></div></div>
           <div class="row"><button class="btn primary" data-pf="resume" hidden>▶ Continue reading</button></div>
-          <div class="note"><b>Now go to your game</b> and scroll slowly through your quest log. Wait about 3 seconds on every part, Quester reads along. At the end of the list, press <b>Stop sharing</b>. Does it miss quests? Drag a box over the quest names in the picture above.</div></div>
+          <ul class="note"><li>Scroll slowly through your quest log: 3 seconds per part</li><li>At the end, press <b>Stop sharing</b></li><li>Misses quests? Drag a box over the names above</li></ul></div>
         <div class="note" id="pfStatus" role="status"></div></div>
-      <div class="pf-step"><b><i>3</i> Tick every quest in your quest log, at the step you are on</b> <button class="btn small pf-reset" data-tut="hand">❓ Show me how</button> <button class="btn small" data-pf="reset" title="Untick every quest and start over">↺ Reset ticks</button>
-        <div class="note">Check that every quest on your <b>In Progress</b> tab is ticked here, because a quest you leave out is marked as done. <b>Does a quest have several steps?</b> Click it in your quest log, see what it asks for, and tick only the step with the same task. The steps before it are marked as done by themselves.</div>
+      <div class="pf-step"><b><i>3</i> Tick every quest in your quest log</b> <button class="btn small pf-reset" data-tut="hand">❓ Show me how</button> <button class="btn small" data-pf="reset" title="Untick every quest and start over">↺ Reset ticks</button>
+        <ul class="note"><li>Several steps? Tick only the one you are on</li><li>Quests you don't tick are <b>marked as done</b>, up to your level</li></ul>
         <div class="search"><span>🔍</span><input id="pfSearch" type="search" placeholder="Search quest or NPC…" autocomplete="off" value="${esc(search)}"></div>
         <div id="pfList"></div></div>
       <div class="pf-foot"><span id="pfSum"></span><button class="btn primary" data-pf="apply">✔ I've ticked all quests in my log</button></div>`;
@@ -130,7 +128,7 @@ export function initProfile(ctx) {
     const ticked = data.quests.filter((q) => st.get(q.id) === "log");
     const asks = questions()
       .map(
-        (a) => `<div class="pf-ask"><div><b>${esc(a.title)}</b> Which step are you on? <button class="btn ghost small" data-unask="${esc(a.key)}" title="Not in my quest log">✕</button><small>Click this quest in your quest log in the game, see what it asks for, and choose the same task here.</small></div>
+        (a) => `<div class="pf-ask"><div><b>${esc(a.title)}</b> Which step are you on? <button class="btn ghost small" data-unask="${esc(a.key)}" title="Not in my quest log">✕</button><small>Click the quest in the game and pick the same task.</small></div>
         ${a.ids
           .map((id) => P.qById.get(id))
           .filter((q) => q && st.get(q.id) !== "log")
@@ -146,7 +144,7 @@ export function initProfile(ctx) {
     $("#pfList .pf-scroll").scrollTop = top;
     const c = count(st);
     $("#pfSum").innerHTML = state.profile?.job ? `<b>${c.log}</b> in your log · <b>${c.complete}</b> will be marked complete · <b>${c.open}</b> stay open` : "Choose your job first (step 1).";
-    if (state.profile?.job && asks) $("#pfSum").textContent = "First choose the step you are on, above the list (step 3).";
+    if (state.profile?.job && asks) $("#pfSum").textContent = "First choose your step, above the list.";
     dlg.querySelector('[data-pf="reset"]').disabled = !logIds().length && !asks;
     dlg.querySelector('[data-pf="apply"]').disabled = !state.profile?.job || !!asks;
   }
@@ -202,7 +200,7 @@ export function initProfile(ctx) {
     }
     if (added || JSON.stringify(ask) !== JSON.stringify(prof().ask || [])) saveProfile({ log: [...log], ask });
     if (seen) msg.push(`Found ${plural(seen)}, ${added ? `${added} newly ticked` : "nothing new"}.`);
-    if (questions().length) msg.push("<b>Now choose the step you are on</b> for the quests in the box below: the game shows only their name.");
+    if (questions().length) msg.push("<b>Now choose your step</b> below.");
     if (high.size) msg.push(`Above your level, so not ticked: <b>${[...high].map(esc).join(", ")}</b>. Is your level right?`);
     renderList();
     return msg.join(" ");
