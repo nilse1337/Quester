@@ -1,7 +1,7 @@
 // Reward items: the item window of damagecheck.it (itemHtml in its src/droplist.js; stats in data/items.json, see
 // scripts/build-items.mjs) on a click, and the usual price behind the item for 3 seconds on mouse-over.
 export function initItems(ctx) {
-  const { data, state, P, esc, fmt, $, itemIcon, mobIcon, mapLink, priceTag, priceText, rewardFrom } = ctx;
+  const { data, state, P, esc, fmt, $, itemIcon, mobIcon, thing, mapLink, priceTag, priceText, rewardFrom } = ctx;
   const { icons, items } = ctx.dcItems;
   const TYPES = { 1: "Equip", 2: "Use", 3: "Setup", 4: "Etc" };
   const nameOf = (id) => data.items[id] || id;
@@ -19,7 +19,7 @@ export function initItems(ctx) {
       ${x?.big ? statBlock(x.big, x.rows) : `<p class="muted">${x && !/^1/.test(id) ? "This item has no stats." : "Its stats are not known here yet."}</p>`}
       ${mobs.length
         ? `<h4>👾 Dropped by <small>${mobs.length} monster${mobs.length === 1 ? "" : "s"}, fewest kills first</small></h4><div class="mw-mobs">${mobs
-            .map(({ mob, p }) => `<div>${mobIcon(mob)}<span><b>${esc(data.mobs[mob]?.name || mob)}</b><small>Lv ${data.mobs[mob]?.level ?? "?"}${p ? ` · 1 in ${fmt(Math.round(1 / p))} kills` : ""}</small></span></div>`)
+            .map(({ mob, p }) => `<div>${mobIcon(mob)}<span><b>${thing("mob", mob, esc(data.mobs[mob]?.name || mob))}</b><small>Lv ${data.mobs[mob]?.level ?? "?"}${p ? ` · 1 in ${fmt(Math.round(1 / p))} kills` : ""}</small></span></div>`)
             .join("")}</div>`
         : `<p class="muted">No monster is known to drop this.</p>`}
       ${maps.length ? `<h4>📍 Best maps</h4><p>${maps.slice(0, 6).map(([m]) => mapLink(m)).join(", ")}</p>` : ""}
@@ -33,9 +33,9 @@ export function initItems(ctx) {
   });
   document.addEventListener("click", (e) => {
     const id = e.target.closest?.("[data-item]")?.dataset.item;
-    if (!id) return;
+    if (!id || ctx.openSide("item", id)) return;
     dlg.innerHTML = windowHtml(id);
-    dlg.showModal();
+    if (!dlg.open) dlg.showModal();
     dlg.scrollTop = 0;
   });
 
@@ -54,10 +54,10 @@ export function initItems(ctx) {
     if (pill.getBoundingClientRect().right + pop.offsetWidth + 10 > room) pop.classList.add("above");
   }
   document.addEventListener("pointerover", (e) => {
-    const pill = e.pointerType === "mouse" && e.target.closest?.("[data-item]");
+    const pill = e.pointerType === "mouse" && e.target.closest?.("[data-count]");
     if (pill && !pill.contains(e.relatedTarget)) popPrice(pill);
   });
   document.addEventListener("focusin", (e) => {
-    if (e.target.matches?.("[data-item]:focus-visible")) popPrice(e.target);
+    if (e.target.matches?.("[data-count]:focus-visible")) popPrice(e.target);
   });
 }

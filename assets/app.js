@@ -2,6 +2,7 @@ import { createPlanner } from "./planner.js";
 import { initMapTip } from "./maptip.js";
 import { HIDDEN } from "./inventory.js";
 import { initMapView } from "./mapview.js";
+import { initSide } from "./side.js";
 import { initAccount } from "./account.js";
 import { initDamageCheck } from "./damagecheck.js";
 import { initHere } from "./here.js";
@@ -107,6 +108,11 @@ function npcImg(name, cls = "npcimg") {
 }
 const mapName = (id) => data.maps[id]?.n || "?";
 const mobName = (id) => data.mobs[id]?.name || id;
+// Something that opens a window at the side (see side.js): thing("item" | "mob", id, html). Plain text when there is no window for it.
+const thing = (kind, id, html, cls = "tlink", title = "") =>
+  ctxRef.hasWindow(kind, id) ? `<button type="button" class="${cls}" data-${kind}="${id}"${title ? ` title="${title}"` : ""}>${html}</button>` : `<span class="${cls === "tlink" ? "" : cls}"${title ? ` title="${title}"` : ""}>${html}</span>`;
+// The name of an NPC: opens the map it stands on.
+const npcLink = (name, html = esc(name), cls = "tlink") => (npcMap(name) ? `<button type="button" class="${cls}" data-npc="${esc(name)}" title="Show ${esc(name)} on the map">${html}</button>` : html);
 
 // "reward of [quest]" for items that other quests hand out.
 const rewardFrom = (id) => {
@@ -267,7 +273,7 @@ function questCard(q) {
     <input type="checkbox" ${on ? "checked" : ""}>
     ${npcImg(q.npc)}
     <span class="qmid"><div class="qname">${esc(q.name)}</div>
-      <div class="qnpc">${esc(q.npc || "No NPC")} · ${npcWhere(q.npc)}</div>
+      <div class="qnpc">${npcLink(q.npc, esc(q.npc || "No NPC"))} · ${npcWhere(q.npc)}</div>
       <div class="qneed" title="${esc(needSummary(q))}">${esc(needSummary(q))}</div></span>
     <span class="qside"><span class="lv ${over ? "over" : ""}" title="${over ? "Above your level" : ""}">Lv ${q.lv}</span>${questTags(q)}<span class="qbtns"><button class="donebtn" data-done="${q.id}" title="Mark as done">✔</button><button class="info" data-info="${q.id}" title="Details">ⓘ</button></span></span>
   </label>`;
@@ -278,7 +284,7 @@ function doneCard(q) {
   return `<div class="q isdone" data-id="${q.id}">
     ${npcImg(q.npc)}
     <span class="qmid"><div class="qname">${esc(q.name)}</div>
-      <div class="qnpc">${esc(q.npc || "No NPC")} · ${npcWhere(q.npc)}</div>
+      <div class="qnpc">${npcLink(q.npc, esc(q.npc || "No NPC"))} · ${npcWhere(q.npc)}</div>
       <div class="qneed" title="${esc(needSummary(q))}">${esc(needSummary(q))}</div></span>
     <span class="qside"><span class="lv">Lv ${q.lv}</span>${questTags(q)}<button class="info" data-info="${q.id}" title="Details">ⓘ</button></span>
     <span class="stamp">DONE</span>
@@ -436,9 +442,9 @@ function questDialog(id) {
           const g = P.gatherOf(n);
           const icon = n.k === "item" ? itemIcon(n.id) : mobIcon(n.id);
           const where = [...(q.give.includes(n.id) ? [] : P.needMaps(n)?.keys() || g?.at || [])].slice(0, 3).map((m) => mapLink(m)).join(", ");
-          const from = n.k === "item" ? P.mobSources(n.id).slice(0, 3).map((s) => esc(mobName(s.mob))).join(" / ") : "";
+          const from = n.k === "item" ? P.mobSources(n.id).slice(0, 3).map((s) => thing("mob", s.mob, esc(mobName(s.mob)))).join(" / ") : "";
           const how = q.give.includes(n.id) ? "you get this when you accept the quest" : [from && `hunt ${from}`, g?.how && esc(g.how), n.k === "item" && rewardFrom(n.id)].filter(Boolean).join(", or ");
-          return `<li>${icon}${n.c}× ${esc(n.nm)}<span class="muted">${how ? ` — ${how}` : kindLabel[k] || ""}${where ? ` <span class="at">📍 ${where}</span>` : ""}</span>${n.k === "item" ? priceTag(n.id, n.nm, n.c) : ""}</li>`;
+          return `<li>${thing(n.k, n.id, `${icon}${n.c}× ${esc(n.nm)}`)}<span class="muted">${how ? ` — ${how}` : kindLabel[k] || ""}${where ? ` <span class="at">📍 ${where}</span>` : ""}</span>${n.k === "item" ? priceTag(n.id, n.nm, n.c) : ""}</li>`;
         })
         .join("")}</ul>`
     : `<p class="muted">No items or monsters needed.</p>`;
@@ -447,8 +453,8 @@ function questDialog(id) {
   const dlg = $("#questDlg");
   dlg.innerHTML = `<div class="dhead">${npcImg(q.npc)}<div><h3>${esc(q.name)}</h3><div class="muted">Lv ${q.lv} · ${esc(regionName(q.region))}${q.chain ? ` · part of “${esc(q.chain)}”` : ""}</div></div><button class="btn ghost" data-close>✕</button></div>
     <div class="dnpcs">
-      <div>${npcImg(q.npc, "npcmini")}<div><b>Start</b> ${esc(q.npc || "—")}<br><span class="muted">${npcWhere(q.npc)}</span></div></div>
-      <div>${npcImg(q.end, "npcmini")}<div><b>Turn in</b> ${esc(q.end || "—")}<br><span class="muted">${npcWhere(q.end)}</span></div></div>
+      <div>${npcImg(q.npc, "npcmini")}<div><b>Start</b> ${npcLink(q.npc, esc(q.npc || "—"))}<br><span class="muted">${npcWhere(q.npc)}</span></div></div>
+      <div>${npcImg(q.end, "npcmini")}<div><b>Turn in</b> ${npcLink(q.end, esc(q.end || "—"))}<br><span class="muted">${npcWhere(q.end)}</span></div></div>
     </div>
     ${q.desc ? `<p class="muted">${esc(q.desc)}</p>` : ""}
     <b>Needs</b>${needs}
@@ -515,7 +521,7 @@ function renderRoute() {
             const q = P.qById.get(a.q);
             const who = a.t === "accept" ? q.npc : q.end;
             if (who) npcsHere.add(who);
-            return `<div class="act ${a.t}"><span class="ico">${a.t === "accept" ? "❗" : "✅"}</span><span class="verb">${a.t === "accept" ? "Accept" : "Turn in"}</span>${qa(a.q)} <span class="muted">${a.t === "accept" ? "from" : "to"} ${esc(who || "—")}</span>${a.t === "turnin" ? `<button class="btn small ghost" data-done="${a.q}" title="Mark this quest as done: it leaves the route">✔ Quest done</button>` : ""}</div>`;
+            return `<div class="act ${a.t}"><span class="ico">${a.t === "accept" ? "❗" : "✅"}</span><span class="verb">${a.t === "accept" ? "Accept" : "Turn in"}</span>${qa(a.q)} <span class="muted">${a.t === "accept" ? "from" : "to"} ${npcLink(who, esc(who || "—"))}</span>${a.t === "turnin" ? `<button class="btn small ghost" data-done="${a.q}" title="Mark this quest as done: it leaves the route">✔ Quest done</button>` : ""}</div>`;
           }
           // Merge hunts: kills of the same monster count once; items add up.
           const kills = new Map(), items = new Map(), gather = new Map();
@@ -525,8 +531,8 @@ function renderRoute() {
             else items.set(h.need.id, { c: (items.get(h.need.id)?.c || 0) + h.need.c, nm: h.need.nm, mobs: h.mobs });
           }
           const pills = [
-            ...[...kills].map(([id, c]) => `<span class="pill">${mobIcon(id)}${c}× ${esc(data.mobs[id]?.name || id)}</span>`),
-            ...[...items].map(([id, e]) => `<span class="pill">${itemIcon(id)}${e.c}× ${esc(e.nm)} <small>from ${esc(e.mobs.map((x) => data.mobs[x]?.name || x).join(" / "))}</small></span>`),
+            ...[...kills].map(([id, c]) => thing("mob", id, `${mobIcon(id)}${c}× ${esc(data.mobs[id]?.name || id)}`, "pill")),
+            ...[...items].map(([id, e]) => `${thing("item", id, `${itemIcon(id)}${e.c}× ${esc(e.nm)}`, "pill")} <small class="muted">from ${e.mobs.map((x) => thing("mob", x, esc(mobName(x)))).join(" / ")}</small>`),
           ];
           const forQuests = (list) => {
             const n = new Set(list.map((h) => h.q)).size;
@@ -534,7 +540,7 @@ function renderRoute() {
           };
           const gathers = [...gather].map(([id, e]) => {
             const more = [...P.needMaps(e.need).keys()].filter((x) => x !== s.map).slice(0, 3);
-            return `<div class="act gather"><span class="ico">🌿</span><span class="verb">Collect</span><span class="pill">${itemIcon(id)}${e.c}× ${esc(e.need.nm)}</span> <span class="muted">${esc(P.gatherOf(e.need).how)}${e.objs ? ` · ${e.objs} on this map` : ""}${more.length ? ` · more on ${more.map((x) => mapLink(x)).join(", ")}` : ""}</span></div>`;
+            return `<div class="act gather"><span class="ico">🌿</span><span class="verb">Collect</span>${thing("item", id, `${itemIcon(id)}${e.c}× ${esc(e.need.nm)}`, "pill")} <span class="muted">${esc(P.gatherOf(e.need).how)}${e.objs ? ` · ${e.objs} on this map` : ""}${more.length ? ` · more on ${more.map((x) => mapLink(x)).join(", ")}` : ""}</span></div>`;
           });
           const hunt = pills.length
             ? `<div class="act hunt"><span class="ico">⚔️</span><span class="verb">Hunt</span>${pills.join(" ")} ${forQuests(a.list.filter((h) => !h.gather))}</div>`
@@ -542,7 +548,7 @@ function renderRoute() {
           return hunt + gathers.join("");
         })
         .join("");
-      const faces = [...npcsHere].map((n) => `<span class="face" title="${esc(n)}">${npcImg(n, "npcmini")}<small>${esc(n)}</small></span>`).join("");
+      const faces = [...npcsHere].map(ctxRef.npcFace).join("");
       // A stop is identified by its map and what you do there, so "done" survives re-planning.
       const key = `${s.map}:${s.actions.map((a) => (a.q ? a.t + a.q : a.t === "hunt" ? "h" + a.list.map((h) => h.q).join(",") : a.t)).join("|")}`;
       const isDone = stepsDone.has(key);
@@ -564,7 +570,7 @@ function renderSupplies() {
   const srcText = (e) => {
     if (e.quests.every((id) => P.qById.get(id).give.includes(e.id))) return "You get this when you accept the quest";
     if (e.kind === "other" && !e.gather) return e.quests.every((id) => isEvent(P.qById.get(id))) ? "From the event" : "Not known yet where to get this";
-    const mobs = e.sources.map((s) => `${esc(mobName(s.mob))}${s.p === null ? "" : ` (${(s.p * 100).toFixed(s.p < 0.01 ? 2 : 1)}%)`}`).join(", ");
+    const mobs = e.sources.map((s) => `${thing("mob", s.mob, esc(mobName(s.mob)))}${s.p === null ? "" : ` (${(s.p * 100).toFixed(s.p < 0.01 ? 2 : 1)}%)`}`).join(", ");
     if (e.kind !== "hunt") {
       const reward = rewardFrom(e.id);
       return [e.gather && `<span class="gather">${esc(e.gather.how)}</span><br>At: ${e.gather.at.map((m) => mapLink(m)).join(", ")}`, reward && `<span class="gather">${reward}</span>`].filter(Boolean).join("<br>");
@@ -576,7 +582,7 @@ function renderSupplies() {
   $("#itemTable").innerHTML = req.items.length
     ? `<tr><th>Item</th><th style="text-align:right">Total</th><th>Where</th></tr>` +
       req.items
-        .map((e) => `<tr><td>${itemIcon(e.id)}${esc(e.name)}<div class="src">${e.quests.length} quest${e.quests.length > 1 ? "s" : ""}</div></td><td class="n">${fmt(e.total)}</td><td class="src">${srcText(e)}${priceTag(e.id, e.name, e.total)}</td></tr>`)
+        .map((e) => `<tr><td>${thing("item", e.id, `${itemIcon(e.id)}${esc(e.name)}`)}<div class="src">${e.quests.length} quest${e.quests.length > 1 ? "s" : ""}</div></td><td class="n">${fmt(e.total)}</td><td class="src">${srcText(e)}${priceTag(e.id, e.name, e.total)}</td></tr>`)
         .join("")
     : `<tr><td class="muted">No items needed.</td></tr>`;
   const priced = req.items.map((e) => ({ e, p: priceOf(prices, world(), e.id, e.name) })).filter((x) => x.p);
@@ -591,7 +597,7 @@ function renderSupplies() {
   $("#killTable").innerHTML = req.kills.length
     ? `<tr><th>Monster</th><th style="text-align:right">Kills</th><th>Where</th></tr>` +
       req.kills
-        .map((e) => `<tr><td>${mobIcon(e.id)}${esc(e.name)} <span class="muted">Lv ${data.mobs[e.id]?.level ?? "?"}</span><div class="src">${e.quests.length} quest${e.quests.length > 1 ? "s" : ""}${e.quests.length > 1 ? ` · ${fmt(e.sum)} if done one by one` : ""}</div></td><td class="n">${fmt(e.max)}</td><td class="src">${e.maps.map((m) => mapLink(m.map)).join(", ") || "Unknown"}</td></tr>`)
+        .map((e) => `<tr><td>${thing("mob", e.id, `${mobIcon(e.id)}${esc(e.name)}`)} <span class="muted">Lv ${data.mobs[e.id]?.level ?? "?"}</span><div class="src">${e.quests.length} quest${e.quests.length > 1 ? "s" : ""}${e.quests.length > 1 ? ` · ${fmt(e.sum)} if done one by one` : ""}</div></td><td class="n">${fmt(e.max)}</td><td class="src">${e.maps.map((m) => mapLink(m.map)).join(", ") || "Unknown"}</td></tr>`)
         .join("")
     : `<tr><td class="muted">No monsters to hunt.</td></tr>`;
 }
@@ -641,11 +647,12 @@ async function boot() {
 
   const ctx = {
     data, dcMaps: await dcMapsLoad, dcItems: await dcItemsLoad, P, state, selected, done, save, setSel, setDone, setLevel, selectionChanged, esc, fmt, $,
-    npcImg, mobIcon, itemIcon, mapLink, mapAttrs, mapName, minimap, regionName, isEvent, isRepeat, questTags,
+    npcImg, npcMap, npcLink, thing, mobIcon, itemIcon, mapLink, mapAttrs, mapName, minimap, regionName, isEvent, isRepeat, questTags,
     showQuest: questDialog, priceTag, priceText, rewardFrom,
   };
   ctxRef = ctx;
   Object.assign(ctx, { syncData, applySynced });
+  initSide(ctx);
   initMapView(ctx);
   initMapTip(ctx);
   initItems(ctx);
