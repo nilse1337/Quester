@@ -5,7 +5,7 @@ import { createMatcher, norm } from "./ocr-match.js";
 import { cropBox, prepare, readBeside, readPicture } from "./capture.js";
 import { canPopup, closePopup, drawPopup, openPopup, popupOpen } from "./popup.js";
 import { JOBS, findStep, forJob, inventory, isRecurring, stepsOf } from "./inventory.js";
-import { initTutorial } from "./tutorial.js";
+import { PIC, initTutorial } from "./tutorial.js";
 
 const AUTO_MS = 1200;
 // The tabs of the quest log, in the order of the game: [name, where its quests are kept in the profile]
@@ -16,7 +16,7 @@ export function initProfile(ctx) {
   const { data, P, state, selected, done, save, setSel, setDone, setLevel, esc, $, npcImg } = ctx;
   const matcher = createMatcher(data.quests);
   const dlg = $("#profileDlg");
-  const tutorial = initTutorial(ctx);
+  initTutorial(ctx);
   const steps = stepsOf(data.quests);
   const plural = (n, w = "quest") => `${n} ${w}${n === 1 ? "" : "s"}`;
 
@@ -46,6 +46,7 @@ export function initProfile(ctx) {
   const statuses = () => inventory(data.quests, { level: state.level, job: state.profile?.job, log: logIds(), available: ticks("available"), completed: ticks("completed").length || tab() === "completed" ? ticks("completed") : null });
   // As many as the game lists: the steps of a chain are one quest there.
   const recorded = (t = tab()) => new Set(ticks(t).map((id) => P.qById.get(id).chain || id)).size + questions().filter((a) => (a.tab || "progress") === t).length;
+  let at = 0; // the step of Sync quests in view: one at a time (Niels, 29 Dec 2026)
   let last = null; // the quest recorded last: {q, title}
   let said = ["", ""]; // the line in the pop-up: [class, text]
 
@@ -84,26 +85,28 @@ export function initProfile(ctx) {
     const opt = (j) => `<option ${state.profile?.job === j ? "selected" : ""}>${esc(j)}</option>`;
     const classes = [...new Set(Object.values(JOBS))];
     dlg.innerHTML = `<div class="sethead"><h3>📋 Sync quests</h3><button class="btn ghost" data-close title="Close">✕</button></div>
-      <div class="pf-step"><b><i>1</i> Fill in your character</b>
+      <div class="pf-at" role="status"></div>
+      <div class="pf-step"><b tabindex="-1"><i>1</i> Fill in your character</b>
         <div class="row"><label class="field">Level <input id="pfLevel" type="number" min="1" max="200" value="${state.level}"></label>
         <label class="field">Job <select id="pfJob"><option value="">Choose your job</option>${classes
           .map((c) => (c === "Beginner" ? opt(c) : `<optgroup label="${c}">${Object.keys(JOBS).filter((j) => JOBS[j] === c).map(opt).join("")}</optgroup>`))
           .join("")}</select></label></div><div class="note" id="pfFrom">${fromDc()}</div></div>
-      <div class="pf-step"><b><i>2</i> Pick the shortest list in your quest log</b>
-        <div class="row" id="pfTabs"></div><div class="note" id="pfTabNote"></div></div>
-      <div class="pf-step"><b><i>3</i> Let Quester read your quest log</b> <span class="muted small">optional</span> <button class="btn small pf-reset" data-tut="shots">❓ Show me how</button>
-        <ul class="note"><li>Open the <b data-tabname></b> tab in the game</li><li>Paste a screenshot or share your game window</li></ul>
-        <div class="row"><button class="btn" data-pf="files">🖼️ Add screenshots</button><button class="btn" data-pf="share">🖥️ Share game window</button><span class="muted small">or paste with Ctrl+V</span>
+      <div class="pf-step"><b tabindex="-1"><i>2</i> Pick the shortest list in your quest log</b>
+        <div class="row" id="pfTabs"></div><div class="note" id="pfTabNote"></div><div class="tpic" aria-hidden="true">${PIC.log}</div></div>
+      <div class="pf-step"><b tabindex="-1"><i>3</i> How do you want to enter your quests?</b> <button class="btn small pf-reset" data-tut="shots">❓ Show me how</button>
+        <ul class="note"><li>Open the <b data-tabname></b> tab in the game</li></ul>
+        <div class="pf-ways"><button class="btn" data-pf="files">🖼️ Add screenshots <small>or paste with Ctrl+V</small></button><button class="btn" data-pf="share"></button><button class="btn" data-pf="hand">✋ Select every quest by hand <small>search and tick</small></button>
           <input id="pfFiles" type="file" accept="image/*" multiple hidden></div>
         <div id="pfShare" hidden><div class="scan-stage" id="pfStage"><video id="pfVideo" muted playsinline></video><div class="scan-crop" id="pfCrop" hidden></div></div>
           <div class="row"><button class="btn primary" data-pf="resume" hidden>▶ Continue reading</button><button class="btn" data-pf="popup" hidden>Show the pop-up over the game</button></div>
-          <ul class="note"><li>Scroll slowly through your quest log</li><li>At the end, press <b>Stop sharing</b></li><li>Misses quests? Drag a box over the names above</li></ul></div>
-        <div class="note" id="pfStatus" role="status"></div></div>
-      <div class="pf-step"><b><i>4</i> Tick every quest on the <span data-tabname></span> tab</b> <button class="btn small pf-reset" data-tut="hand">❓ Show me how</button> <button class="btn small" data-pf="reset" title="Untick every quest and start over">↺ Reset ticks</button>
+          <ul class="note"><li>Scroll slowly through your quest log</li><li>At the end, press <b>Stop sharing</b></li><li>Misses quests? Drag a box over the names above</li></ul></div></div>
+      <div class="pf-step"><b tabindex="-1"><i>4</i> Tick every quest on the <span data-tabname></span> tab</b> <button class="btn small pf-reset" data-tut="hand">❓ Show me how</button> <button class="btn small" data-pf="reset" title="Untick every quest and start over">↺ Reset ticks</button>
         <ul class="note" id="pfHow"></ul>
         <div class="search"><span>🔍</span><input id="pfSearch" type="search" placeholder="Search quest or NPC…" autocomplete="off" value="${esc(search)}"></div>
+        <div class="muted small" id="pfFor"></div>
         <div id="pfList"></div></div>
-      <div class="pf-foot"><span id="pfSum"></span><button class="btn primary" data-pf="apply">✔ I've ticked all quests</button></div>`;
+      <div class="note" id="pfStatus" role="status"></div>
+      <div class="pf-foot"><button class="btn" data-pf="back">← Back</button><span id="pfSum"></span><button class="btn primary" data-pf="next">Next →</button><button class="btn primary" data-pf="apply">✔ I've ticked all quests</button></div>`;
     const video = $("#pfVideo");
     const crop = cropBox({ stage: $("#pfStage"), video, box: $("#pfCrop"), active: () => share, onChange: () => share && (share.lastSig = null) });
     if (share) {
@@ -113,6 +116,23 @@ export function initProfile(ctx) {
     }
     showShare();
     renderList();
+  }
+
+  function showStep(to = at) {
+    const all = [...dlg.querySelectorAll(".pf-step")], moved = to !== at;
+    at = to;
+    all.forEach((el, i) => (el.hidden = i !== at));
+    dlg.querySelector(".pf-at").innerHTML = `Step ${at + 1} of ${all.length}<span aria-hidden="true">${all.map((_, i) => `<i class="${i <= at ? "on" : ""}"></i>`).join("")}</span>`;
+    const btn = (a) => dlg.querySelector(`[data-pf="${a}"]`), end = at === all.length - 1;
+    btn("back").hidden = !at;
+    btn("next").hidden = end;
+    btn("apply").hidden = !end;
+    btn("next").disabled = !state.profile?.job;
+    $("#pfSum").hidden = !end && !!state.profile?.job;
+    $("#pfStatus").hidden = at < 2;
+    if (!moved) return;
+    dlg.scrollTop = 0;
+    all[at].querySelector("b").focus();
   }
 
   // What the chosen tab means for the quests you don't tick.
@@ -151,10 +171,10 @@ export function initProfile(ctx) {
   const NOTE = { available: "you can start it", open: "stays open", chain: "stays open: a quest before it isn't finished", recurring: "stays open unless ticked", hidden: "stays open: you can do it again when your pet turned into a doll" };
   // What the quest asks for, to compare with the quest log in the game.
   const task = (q) => (q.need.length ? `${q.need.slice(0, 2).map((n) => `${n.c}× ${n.nm}`).join(", ")}${q.need.length > 2 ? "…" : ""}` : q.end ? `Talk to ${q.end}` : "");
-  function row(q, st, locked) {
+  function row(q, st) {
     const s = st.get(q.id), step = steps.get(q.id);
     const on = ticks().includes(q.id);
-    return `<label class="pf-row ${on ? "on" : ""}">${locked ? "" : `<input type="checkbox" data-log="${q.id}" ${on ? "checked" : ""}>`}${npcImg(q.npc, "npcmini")}
+    return `<label class="pf-row ${on ? "on" : ""}"><input type="checkbox" data-log="${q.id}" ${on ? "checked" : ""}>${npcImg(q.npc, "npcmini")}
       <span><span class="qname">${esc(q.name)}</span><small class="muted">${esc(q.npc || "No NPC")}${s === "log" ? " · in your quest log" : NOTE[s] ? ` · ${NOTE[s]}` : ""}</small>${step ? `<small class="pf-where"><b>Step ${step.n} of ${step.of}</b> of “${esc(q.chain)}”${task(q) ? `: ${esc(task(q))}` : ""}</small>` : ""}</span><span class="lv">Lv ${q.lv}</span></label>`;
   }
   function renderList() {
@@ -167,12 +187,11 @@ export function initProfile(ctx) {
       .sort((a, b) => Math.max(1, a.lv) - Math.max(1, b.lv) || (a.chain || a.name).localeCompare(b.chain || b.name) || (steps.get(a.id)?.n || 0) - (steps.get(b.id)?.n || 0));
     const main = shown.filter((q) => mine.has(q.id) || (!isRecurring(q) && q.lv <= state.level));
     const recurring = shown.filter((q) => isRecurring(q) && !mine.has(q.id) && q.lv <= state.level);
-    const above = shown.filter((q) => q.lv > state.level && !mine.has(q.id));
     // Keep opened groups open and the scroll position while ticking.
     const opened = new Set([...dlg.querySelectorAll("#pfList details[open]")].map((d) => d.dataset.k));
     const top = $("#pfList .pf-scroll")?.scrollTop || 0;
-    const fold = (k, title, list, locked) =>
-      list.length ? `<details data-k="${k}" ${s || opened.has(k) ? "open" : ""}><summary>${title} <span class="muted">${list.length}</span></summary>${list.map((q) => row(q, st, locked)).join("")}</details>` : "";
+    const fold = (k, title, list) =>
+      list.length ? `<details data-k="${k}" ${s || opened.has(k) ? "open" : ""}><summary>${title} <span class="muted">${list.length}</span></summary>${list.map((q) => row(q, st)).join("")}</details>` : "";
     const groups = REGIONS.map((r) => [r, main.filter((q) => q.region === r)]).filter(([, l]) => l.length);
     const ticked = data.quests.filter((q) => mine.has(q.id));
     const asks = questions()
@@ -183,15 +202,16 @@ export function initProfile(ctx) {
       .join("");
     $("#pfList").innerHTML = `${asks}${ticked.length ? `<div class="pf-ticked">${ticked.map((q) => `<button class="btn small" data-unlog="${q.id}" title="Untick">${esc(q.name)} ✕</button>`).join("")}</div>` : ""}<div class="pf-scroll">${
       groups.map(([r, l]) => `<div class="pf-group">${esc(ctx.regionName(r))} <span class="muted">${l.length}</span></div>${l.map((q) => row(q, st)).join("")}`).join("") +
-        fold("recurring", "Daily, weekly and event quests", recurring) +
-        fold("above", `Above level ${state.level}: still open`, above, true) || `<div class="empty">No quests found.</div>`
+        fold("recurring", "Daily, weekly and event quests", recurring) || `<div class="empty">No quests found.</div>`
     }</div>`;
     $("#pfList .pf-scroll").scrollTop = top;
+    $("#pfFor").textContent = `Only quests for level ${state.level}${state.profile?.job ? ` · ${state.profile.job}` : ""}`;
     const c = count(st);
-    $("#pfSum").innerHTML = state.profile?.job ? `<b>${c.log}</b> in progress · <b>${c.complete}</b> will be marked complete · <b>${c.open}</b> stay open` : "Choose your job first (step 1).";
+    $("#pfSum").innerHTML = state.profile?.job ? `<b>${c.log}</b> in progress · <b>${c.complete}</b> will be marked complete · <b>${c.open}</b> stay open` : "Choose your job first.";
     if (state.profile?.job && asks) $("#pfSum").textContent = "First choose your step, above the list.";
     dlg.querySelector('[data-pf="reset"]').disabled = !ticks().length && !asks;
     dlg.querySelector('[data-pf="apply"]').disabled = !state.profile?.job || !!asks;
+    showStep();
   }
   function count(st) {
     const c = { log: 0, available: 0, open: 0, complete: 0, level: 0, chain: 0, recurring: 0, hidden: 0, job: 0 };
@@ -303,6 +323,7 @@ export function initProfile(ctx) {
     });
   }
   function readFiles(files) {
+    if (at < 2) showStep(2); // pasted earlier: go to where it says what was found
     for (const f of files)
       if (f.type.startsWith("image/"))
         read(async () => {
@@ -318,7 +339,7 @@ export function initProfile(ctx) {
     beforeReset = ticks();
     last = null;
     batch++;
-    if (share) (share.paused = true), (said = ["bad", "Paused. Press Continue reading in Quester."]);
+    if (share) showStep(2), (share.paused = true), (said = ["bad", "Paused. Press Continue reading in Quester."]);
     dismissed.clear();
     setTicks([]);
     saveProfile({ ask: questions().filter((a) => (a.tab || "progress") !== tab()) });
@@ -332,7 +353,7 @@ export function initProfile(ctx) {
     $("#pfShare").hidden = !share;
     dlg.querySelector('[data-pf="resume"]').hidden = !share?.paused;
     dlg.querySelector('[data-pf="popup"]').hidden = !share || popupOpen() || !canPopup();
-    dlg.querySelector('[data-pf="share"]').textContent = share ? "⏹ Stop sharing" : "🖥️ Share game window";
+    dlg.querySelector('[data-pf="share"]').innerHTML = share ? "⏹ Stop sharing" : "🖥️ Share game window <small>reads along while you scroll</small>";
   }
   const pop = () => {
     last = null;
@@ -428,7 +449,10 @@ export function initProfile(ctx) {
   const onClick = (e) => {
     if (e.target === dlg || e.target.closest("[data-close]")) return dlg.close();
     const a = e.target.closest("[data-pf]")?.dataset.pf;
-    if (a === "sync") openSync(), tutorial.first();
+    if (a === "sync") openSync();
+    if (a === "next") showStep(at + 1);
+    if (a === "hand") showStep(3), $("#pfSearch").focus();
+    if (a === "back") showStep(at - 1);
     const un = e.target.closest("[data-unlog]")?.dataset.unlog;
     if (un) {
       setTicks(ticks().filter((id) => id !== un));
@@ -527,6 +551,7 @@ export function initProfile(ctx) {
     // Quests finished since the last sync are no longer in the log.
     if (logIds().some((id) => done.has(id))) saveProfile({ log: logIds().filter((id) => !done.has(id)) });
     view = "sync";
+    at = 0;
     render();
   }
   ctx.openProfile = (start = "home") => {
@@ -534,7 +559,6 @@ export function initProfile(ctx) {
     search = "";
     start === "sync" ? openSync() : render();
     if (!dlg.open) dlg.showModal();
-    if (view === "sync") tutorial.first();
   };
   // New data came in from another device.
   ctx.onProfileChanged = () => {

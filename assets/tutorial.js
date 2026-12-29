@@ -1,15 +1,17 @@
 // How to enter your quests, on top of "Sync quests": by screenshot, by sharing the game window or by hand.
-// Opens by itself the first time (state.tutSeen, per browser) and from every [data-tut] button in that window.
+// Opens from every [data-tut] button in that window, one step at a time.
 // The game windows are drawn here, so no real player is shown.
-export function initTutorial({ state, save, $ }) {
+const list = (...names) => names.map((n, i) => `<p class="${i ? "" : "on"}">${n}</p>`).join("");
+const log = (extra = "") => `<div class="tg"><div class="tw"><div class="tt">QUEST<i>✕</i></div><div class="ttabs"><u>Available</u><u class="on">In Progress</u><u>Completed</u></div>
+    <div class="tl"><b>Victoria Island</b>${list("Olaf's Training", "Alex the Runaway Kid", "I'm Bored")}</div></div>${extra}</div>`;
+export const PIC = { log: log() };
+
+export function initTutorial({ $ }) {
   const dlg = $("#tutDlg");
   // Phones and tablets cannot share a screen, and the game's own screenshots are made on the PC.
   const canShare = !!navigator.mediaDevices?.getDisplayMedia;
 
   const keys = (...k) => `<div class="tk">${k.map((x) => `<kbd>${x}</kbd>`).join("<em>+</em>")}</div>`;
-  const list = (...names) => names.map((n, i) => `<p class="${i ? "" : "on"}">${n}</p>`).join("");
-  const log = (extra = "") => `<div class="tg"><div class="tw"><div class="tt">QUEST<i>✕</i></div><div class="ttabs"><u>Available</u><u class="on">In Progress</u><u>Completed</u></div>
-    <div class="tl"><b>Victoria Island</b>${list("Olaf's Training", "Alex the Runaway Kid", "I'm Bored")}</div></div>${extra}</div>`;
   const picker = `<div class="tpick"><span>Step 1<small>8× Stump, 8× Slime</small></span><span class="on">✔ Step 2<small>8× Pig, 8× Orange Mushroom</small></span></div>`;
 
   // [title, one or two short points, picture]. Keep it this short: Niels, 29 Dec 2026.
@@ -34,35 +36,35 @@ export function initTutorial({ state, save, $ }) {
       STEP] },
   };
 
-  function draw(way) {
-    const w = WAYS[way];
-    const tabs = Object.keys(WAYS).filter((k) => canShare || k === "hand");
+  let way, at;
+  function draw() {
+    const { steps } = WAYS[way], [title, points, pic] = steps[at], end = at === steps.length - 1;
     dlg.innerHTML = `<div class="sethead"><h3 id="tutTitle">❓ How to enter your quests</h3><button class="btn ghost" data-close title="Close" aria-label="Close">✕</button></div>
-      ${canShare ? `<div class="ttabbar" role="group" aria-label="How do you want to enter your quests?">${tabs.map((k) => `<button class="btn ${k === way ? "primary" : ""}" aria-pressed="${k === way}" data-way="${k}">${WAYS[k].tab}</button>`).join("")}</div>` : ""}
-      <ol class="tsteps">${w.steps.map(([t, d, pic], i) => `<li><div class="tpic" aria-hidden="true">${pic}</div><div class="ttxt"><i>${i + 1}</i><div><b>${t}</b><ul>${d.map((x) => `<li>${x}</li>`).join("")}</ul></div></div></li>`).join("")}</ol>
-      <div class="tfoot"><span>Quester works out the rest with your level.</span><button class="btn primary" data-close>Got it</button></div>`;
-  }
-  function open(way) {
-    draw(canShare ? way : "hand");
-    if (!dlg.open) dlg.showModal();
-    dlg.scrollTop = 0;
-    if (state.tutSeen) return;
-    state.tutSeen = true;
-    save();
+      ${canShare ? `<div class="ttabbar" role="group" aria-label="How do you want to enter your quests?">${Object.keys(WAYS).map((k) => `<button class="btn ${k === way ? "primary" : ""}" aria-pressed="${k === way}" data-way="${k}">${WAYS[k].tab}</button>`).join("")}</div>` : ""}
+      <div class="tstep"><div class="tpic" aria-hidden="true">${pic}</div><div class="ttxt" role="status"><i>${at + 1}</i><div><b>${title}</b><ul>${points.map((x) => `<li>${x}</li>`).join("")}</ul></div></div></div>
+      <div class="tfoot"><button class="btn" data-go="-1" ${at ? "" : "disabled"}>← Back</button><span>${at + 1} of ${steps.length}</span>${end ? `<button class="btn primary" data-close>Got it</button>` : `<button class="btn primary" data-go="1">Next →</button>`}</div>`;
   }
   document.addEventListener("click", (e) => {
-    const way = e.target.closest("[data-tut]")?.dataset.tut;
-    if (way) open(way);
+    const to = e.target.closest("[data-tut]")?.dataset.tut;
+    if (!to) return;
+    way = canShare ? to : "hand";
+    at = 0;
+    draw();
+    dlg.showModal();
   });
   dlg.addEventListener("click", (e) => {
-    const way = e.target.closest("[data-way]")?.dataset.way;
-    if (way) {
-      draw(way);
+    const { way: to, go } = e.target.closest("[data-way], [data-go]")?.dataset || {};
+    if (to) {
+      way = to;
+      at = 0;
+      draw();
       dlg.querySelector(`[data-way="${way}"]`).focus();
+    } else if (go) {
+      at += +go;
+      draw();
+      dlg.querySelector(".tfoot .primary").focus();
     } else if (e.target === dlg || e.target.closest("[data-close]")) dlg.close();
   });
   // A screenshot pasted while this is open goes to the window under it.
   document.addEventListener("paste", (e) => e.clipboardData?.files.length && dlg.close());
-
-  return { first: () => state.tutSeen || open("shots") };
 }
