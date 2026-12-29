@@ -136,6 +136,9 @@ export function initDamageCheck(ctx) {
     if (!j.ok) throw new Error(j.error || "not sent");
   };
 
+  // For the character block (dchead.js): the login, and with all everything damagecheck.it saved for the account.
+  ctx.dcSaved = async (all) => (ctx.loggedIn() && dc.token ? { token: dc.token, data: all ? (await api("/data")).data : null } : null);
+
   // ---- in My Profile ----
   ctx.dcCharacter = () => (ctx.loggedIn() ? followed() : null);
   ctx.dcCard = () => {
