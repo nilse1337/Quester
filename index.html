@@ -24,20 +24,10 @@
     <button class="fbtab" id="feedbackBtn" title="Something wrong on Quester? Tell us"><span aria-hidden="true">💬</span> Feedback</button>
   </div>
   <script src="assets/styles.js"></script>
-  <nav id="siteSw" aria-label="Our sites"><button type="button" aria-expanded="false" aria-label="Switch site"><span>Switch site </span>▾</button><a href="../">🍁 Damage Check</a><a href="./" aria-current="page">📜 Quester</a><a href="../party-finder/" hidden>⚔️ Party Finder</a></nav>
-  <script>
-  if (location.hostname !== "damagecheck.it") document.querySelector("#siteSw [hidden]").hidden = false;   // the party finder is only on the test site so far
-  { const n = document.getElementById("siteSw"), b = n.querySelector("button"), set = o => { n.classList.toggle("open", o); b.setAttribute("aria-expanded", o); };
-    // a mouse at the top edge opens it, a tap or the keyboard does so on the button
-    addEventListener("pointermove", e => { const o = n.contains(e.target); if (e.pointerType === "mouse" && o !== n.classList.contains("open")) set(o); }, {passive: true});
-    document.documentElement.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") set(false); });   // out of the window
-    b.onclick = e => { if (e.pointerType !== "mouse") set(!n.classList.contains("open")); };
-    n.onfocusout = e => { if (!n.contains(e.relatedTarget)) set(false); };
-    addEventListener("pointerdown", e => { if (!n.contains(e.target)) set(false); }); }
-  </script>
   <header>
+    <button type="button" class="logo" id="siteBtn" title="Switch site" aria-label="Switch site" aria-expanded="false">📜</button>
+    <nav id="siteMenu" aria-label="Our other sites" hidden><a href="../"><span class="si"><img src="assets/site-damagecheck.png" alt=""></span><span><b>damagecheck<i>.it</i></b><small>Damage, gear and monsters</small></span></a><a href="../party-finder/" hidden><span class="si"><img src="assets/site-party.png" alt=""></span><span><b>party-finder<i>.it</i></b><small>Find people to play with</small></span></a></nav>
     <a class="brand" href="#quests">
-      <span class="logo">📜</span>
       <span class="title"><b class="pxbrand">quester<i>.it</i></b><small>MS Classic Quest Planner</small><small class="sel-count" id="selCount">0 selected</small></span>
     </a>
     <nav class="nav" id="nav">
@@ -53,6 +43,14 @@
       <button class="btn" id="settingsBtn" title="Settings: see your done quests and undo them" aria-label="Settings">⚙️</button>
     </div>
   </header>
+  <script>
+  { const b = document.getElementById("siteBtn"), m = document.getElementById("siteMenu");
+  if (location.hostname !== "damagecheck.it") m.lastElementChild.hidden = false;   // the party finder is only on the test site so far
+  const shut = () => { m.hidden = true; b.setAttribute("aria-expanded", "false"); };
+  b.onclick = () => { if (!m.hidden) return shut(); m.hidden = false; b.setAttribute("aria-expanded", "true"); m.style.left = b.offsetLeft + "px"; m.style.top = b.offsetTop + b.offsetHeight + 6 + "px"; };
+  document.addEventListener("click", e => { if (!m.contains(e.target) && !b.contains(e.target)) shut(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !m.hidden){ shut(); b.focus(); } }); }
+  </script>
 
   <main>
     <!-- QUESTS -->
