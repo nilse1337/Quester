@@ -19,6 +19,13 @@ export const HIDDEN = ["80000"];
 // Everyone starts as a Beginner, so Beginner quests are for every job.
 export const forJob = (q, job) => !q.jobs.length || q.jobs.includes("Beginner") || q.jobs.includes(JOBS[job]);
 
+// Map id -> {n, of}: which step of its chain a quest is. The game shows only the name of the chain.
+export function stepsOf(quests) {
+  const chains = new Map();
+  for (const q of quests) if (q.chain) chains.set(q.chain, [...(chains.get(q.chain) || []), q.id]);
+  return new Map([...chains.values()].filter((l) => l.length > 1).flatMap((l) => l.map((id, i) => [id, { n: i + 1, of: l.length }])));
+}
+
 // Returns Map id -> status:
 //   "log"       in the quest log
 //   "complete"  up to the level and not in the log

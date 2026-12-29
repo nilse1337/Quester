@@ -2,7 +2,7 @@
 // Usage: node scripts/test-inventory.mjs
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
-import { inventory, isRecurring, readCharacter } from "../assets/inventory.js";
+import { inventory, isRecurring, readCharacter, stepsOf } from "../assets/inventory.js";
 
 const q = (id, lv, extra = {}) => ({ id, lv, jobs: [], pre: [], flags: [], ...extra });
 const quests = [
@@ -32,4 +32,7 @@ assert.deepEqual(readCharacter("CHARACTER STATS\nNAME Foo\nJOB Fighter\nLEVEL 35
 assert.deepEqual(readCharacter("Job : Wizard (Fire/Poison)\nLv. 42"), { job: "Wizard (Fire/Poison)", level: 42 });
 assert.deepEqual(readCharacter("LV. 31 Crossbowman"), { job: "Crossbowman", level: 31 });
 assert.deepEqual(readCharacter("Quest log\nLv. 20 Path of the Warrior\nLv. 25 Arcon's Blood?"), { job: null, level: null });
+
+const steps = stepsOf([q("p", 1, { chain: "Two" }), q("q", 1), q("r", 1, { chain: "Two" }), q("s", 1, { chain: "One" })]);
+assert.deepEqual([...steps], [["p", { n: 1, of: 2 }], ["r", { n: 2, of: 2 }]]);
 console.log("inventory ok");
