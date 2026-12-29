@@ -350,6 +350,7 @@ dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .hstep b { display: block; font-size: 13px; }
 .hstep span { color: var(--muted); }
 #page-quests > .toolbar { margin-top: 18px; }
+.howto[hidden] { display: none; }
 .howto:not([hidden]) + .toolbar { margin-top: 0; }
 
 /* quest groups */
