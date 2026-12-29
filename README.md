@@ -28,6 +28,7 @@ Everything is in `data/quester.json`:
 | drops | [damagecheck.it](https://damagecheck.it): `drops.json` (which monster drops what) and `mctdrops.json` (kills per drop, from Maple Classic Tracker), on top of the fixed chances in `data/drop-rates.json`. A drop without a known chance is shown without a percentage |
 | map window (`data/maps.json`) | taken over from damagecheck.it by `scripts/build-maps.mjs`; run it again when the maps change there. The map pictures and the numbers per hour ([Maple Classic Tracker](https://mapleclassictracker.app)) are loaded from damagecheck.it by the browser. Maps it lacks, such as Ossyria, use Quester's own data |
 | item window (`data/items.json`) | stats of the quest rewards, worked out by `scripts/build-items.mjs` from damagecheck.it's own code; run it again when items or quests change |
+| side windows (`assets/side.js`) | an item, monster, map or NPC opens damagecheck.it's own window over Quester, through its `../dcwin.js`; what it does not know (`dc` in `data/items.json`, same script) opens in Quester's own window |
 | other pictures | [maplestory.io](https://maplestory.io) (Classic World data), loaded by the browser. The maps it lacks, mostly shops and Ossyria, are in `assets/maps/` |
 
 Items that no drop table covers (objects to break, jump quests, crafting, shops) are listed by hand in `assets/gather.js` with the maps to go to. Sources: [Hidden Street](https://www.hidden-street.net/classic) and [henesys.gg](https://henesys.gg).

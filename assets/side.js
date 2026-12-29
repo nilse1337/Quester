@@ -1,38 +1,28 @@
-// The windows of damagecheck.it at the side of the screen, over Quester: its own page in a see-through frame, in the
-// mode that only shows windows ("?win"). Items, monsters, maps, and for an NPC the map it stands on.
+// The windows of damagecheck.it at the side of the screen, over Quester (its own ../dcwin.js does that): items, monsters,
+// maps, and for an NPC the map it stands on.
 // data/items.json (dc) says what damagecheck.it has; for the rest Quester opens its own window.
-const PAGE = "../?win", TAB = { item: "drops", mob: "monsters", map: "maps" };
+const TAB = { item: "drops", mob: "monsters", map: "maps" };
 
 export function initSide(ctx) {
-  const { data, $ } = ctx;
+  const { data } = ctx;
   const { dc = { items: {}, mobs: [], maps: [] } } = ctx.dcItems;
   const mobs = new Set(dc.mobs), maps = new Set(dc.maps);
   const theirs = { item: (id) => dc.items[id], mob: (id) => mobs.has(id) && id, map: (id) => maps.has(id) && id };
   // Quester has a window of its own for every item and map, not for monsters.
   const hasWindow = (kind, id) => kind !== "mob" || mobs.has(String(id));
 
-  const dlg = $("#sideDlg");
-  let frame = null;
+  // The same look as Quester has now.
+  if (window.dcWin) window.dcWin.look = () => {
+    const c = document.body.classList;
+    return { theme: c.contains("light") ? "light" : "dark", st: [...c].find((x) => /^st\d+$/.test(x))?.slice(2) || "1" };
+  };
   function openSide(kind, id, hl = []) {
     const to = theirs[kind](String(id));
-    if (!to) return false;
+    if (!to || !window.dcWin) return false;
     const npc = kind === "map" && data.npcs[hl[0]]?.id;
-    const hash = `#${TAB[kind]}/${kind}-${to}${npc ? `?npc=${npc}` : ""}`;
-    if (frame) frame.contentWindow.location.hash = hash;
-    else {
-      frame = document.createElement("iframe");
-      frame.title = "Damage Check";
-      frame.src = PAGE + hash;
-      dlg.append(frame);
-    }
-    if (!dlg.open) dlg.showModal();
-    frame.focus();
+    window.dcWin(`#${TAB[kind]}/${kind}-${to}${npc ? `?npc=${npc}` : ""}`);
     return true;
   }
-  // The page in the frame says when its last window is closed.
-  addEventListener("message", (e) => {
-    if (e.origin === location.origin && e.source === frame?.contentWindow && e.data === "dcwin:closed") dlg.close();
-  });
 
   document.addEventListener("click", (e) => {
     const b = e.target.closest?.("[data-mob], [data-npc]");

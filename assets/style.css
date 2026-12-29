@@ -297,10 +297,6 @@ button.pill:hover, button.pill:focus-visible { border-color: var(--accent); }
 .tlink:has(.icon) { border: 0; }
 button.face { font-size: 11.5px; padding: 2px 8px 2px 2px; border: 1px solid var(--line); background: var(--panel2); }
 .tlink:hover, button.face:hover { color: var(--accent2); border-color: var(--accent); }
-/* the windows of damagecheck.it over the page (side.js) */
-#sideDlg { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: none; overflow: hidden; }
-#sideDlg::backdrop { background: none; backdrop-filter: none; }
-#sideDlg iframe { display: block; width: 100%; height: 100%; border: 0; color-scheme: normal; }
 
 /* item window: the stat block of damagecheck.it */
 #itemDlg { max-width: 440px; max-height: calc(100dvh - 24px); overflow: auto; }
