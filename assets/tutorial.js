@@ -15,8 +15,8 @@ export function initTutorial({ state, save, $ }) {
   // [title, one or two short points, picture]. Keep it this short: Niels, 29 Dec 2026.
   const CHAR = ["Fill in your level and job", ["As in the game right now"],
     `<div class="tbar"><b>LV.</b><i>1</i><i>7</i><span>Thief<br>Your name</span></div><div class="tform">Level <u>17</u> Job <u>Thief ▾</u></div>`];
-  const OPEN = ["Open your quest log", ["Tab <b>In Progress</b>"], log()];
-  const STEP = ["Choose your step", ["Click the quest in the game", "Pick the step with the same task"],
+  const OPEN = ["Open your quest log", ["Take the tab with the <b>shortest list</b>", "Pick the same tab in Quester"], log()];
+  const STEP = ["Choose your step", ["Click the quest in the game", "Pick the same task in Quester"],
     `<div class="tg"><div class="tw"><div class="tt">QUEST<i>✕</i></div><div class="tl"><b>Olaf's Training</b><p>Pig 3 / 8</p><p>Orange Mushroom 0 / 8</p></div></div></div>${picker}`];
 
   const WAYS = {
@@ -25,9 +25,9 @@ export function initTutorial({ state, save, $ }) {
       ["Paste it here", ["<kbd>Ctrl</kbd> + <kbd>V</kbd>", "Long list? Scroll and paste another"], keys("Ctrl", "V") + `<div class="tok">✔ Found 3 quests</div>`],
       STEP] },
     share: { tab: "🖥️ Share game window", steps: [OPEN,
-      ["Press Share game window", ["Choose <b>Window</b>, then <b>MapleStory</b>"],
+      ["Press Share game window", ["Choose <b>Window</b>, then <b>MapleStory</b>", "A pop-up stays on top of the game"],
         `<div class="tshare"><b>Choose what to share</b><div><u>Tab</u><u class="on">Window</u><u>Entire screen</u></div><div><s class="on">🍁<small>MapleStory</small></s><s>📁<small>Other window</small></s></div><em>Share</em></div>`],
-      ["Scroll through your quest log", ["Slowly: 3 seconds per part", "Then press <b>Stop sharing</b>"], log(`<span class="tscroll">↕</span>`)],
+      ["Scroll through your quest log", ["Slowly: the pop-up counts along", "Then press <b>Stop sharing</b>"], log(`<span class="tscroll">↕</span>`)],
       STEP] },
     hand: { tab: "✋ Tick by hand", steps: [CHAR, OPEN,
       ["Tick the same quests here", ["Search by name", "Don't skip any"], `<div class="tform tsearch">🔍 <u>Olaf's Training</u></div>${picker}`],
@@ -40,7 +40,7 @@ export function initTutorial({ state, save, $ }) {
     dlg.innerHTML = `<div class="sethead"><h3 id="tutTitle">❓ How to enter your quests</h3><button class="btn ghost" data-close title="Close" aria-label="Close">✕</button></div>
       ${canShare ? `<div class="ttabbar" role="group" aria-label="How do you want to enter your quests?">${tabs.map((k) => `<button class="btn ${k === way ? "primary" : ""}" aria-pressed="${k === way}" data-way="${k}">${WAYS[k].tab}</button>`).join("")}</div>` : ""}
       <ol class="tsteps">${w.steps.map(([t, d, pic], i) => `<li><div class="tpic" aria-hidden="true">${pic}</div><div class="ttxt"><i>${i + 1}</i><div><b>${t}</b><ul>${d.map((x) => `<li>${x}</li>`).join("")}</ul></div></div></li>`).join("")}</ol>
-      <div class="tfoot"><span>Every quest you don't tick is <b>marked as done</b>, up to your level.</span><button class="btn primary" data-close>Got it</button></div>`;
+      <div class="tfoot"><span>Quester works out the rest with your level.</span><button class="btn primary" data-close>Got it</button></div>`;
   }
   function open(way) {
     draw(canShare ? way : "hand");

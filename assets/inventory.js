@@ -13,8 +13,8 @@ export const JOBS = {
 const REPEATS = ["daily", "weekly", "repeatable", "event"];
 // Daily, weekly and event quests come back or were never offered, so they are never assumed done.
 export const isRecurring = (q) => q.flags.some((f) => REPEATS.includes(f));
-// Quests that only show up in the game after something Quester can't see, so they are never assumed done either:
-// "Mar" the Fairy and the Water of Life needs a pet that has turned back into a doll.
+// Quests that only show up in the game after something Quester can't see and that you can do again, so they are never
+// marked done, not even from the Completed tab: "Mar" the Fairy and the Water of Life brings a pet back that turned into a doll.
 export const HIDDEN = ["80000"];
 // Everyone starts as a Beginner, so Beginner quests are for every job.
 export const forJob = (q, job) => !q.jobs.length || q.jobs.includes("Beginner") || q.jobs.includes(JOBS[job]);
@@ -26,16 +26,37 @@ export function stepsOf(quests) {
   return new Map([...chains.values()].filter((l) => l.length > 1).flatMap((l) => l.map((id, i) => [id, { n: i + 1, of: l.length }])));
 }
 
+// Which step of a chain the game shows, from the text next to the quest list: the id, or null when it is not certain.
+// lines: that text; title: the name in the quest list; quests: the steps it can be.
+export function findStep(lines, title, quests, norm) {
+  const text = lines.map(norm).filter(Boolean), all = ` ${text.join(" ")} `;
+  const has = (s) => s && all.includes(` ${s} `);
+  const named = quests.filter((q) => norm(q.name) !== norm(title) && has(norm(q.name)));
+  if (named.length === 1) return named[0].id;
+  if (!has(norm(title))) return null; // the text can be about another quest
+  // Every item or monster it asks for counts, and once more when the number is on the same line.
+  const score = (q) => q.need.reduce((n, x) => {
+    const l = text.find((t) => ` ${t} `.includes(` ${norm(x.nm)} `));
+    return n + (l ? 1 + (` ${l} `.includes(` ${x.c} `) ? 1 : 0) : 0);
+  }, 0);
+  const [a, b] = quests.map((q) => [score(q), q.id]).sort((x, y) => y[0] - x[0]);
+  return a?.[0] && a[0] > (b?.[0] || 0) ? a[1] : null;
+}
+
 // Returns Map id -> status:
-//   "log"       in the quest log
-//   "complete"  up to the level and not in the log
+//   "log"       on the In Progress tab
+//   "available" on the Available tab: open
+//   "complete"  on the Completed tab, or worked out: a quest after it was found, or (without the Completed tab)
+//               up to the level and on none of the other tabs
+//   "open"      not on the Completed tab, while that one was read
 //   "level"     above the level: still open
 //   "chain"     can't be finished yet, because a quest before it is still open
 //   "recurring" / "hidden" / "job"   daily, weekly, event / see HIDDEN / for another job: left as it is
-export function inventory(quests, { level, job, log }) {
+// completed: null when that tab was not read.
+export function inventory(quests, { level, job, log, available = [], completed = null }) {
   const byId = new Map(quests.map((q) => [q.id, q]));
-  const inLog = new Set(log);
-  // A quest in the log proves that every quest before it is finished.
+  const inLog = new Set(log), canStart = new Set(available), finished = new Set(completed);
+  // A quest on any of the tabs proves that every quest before it is finished.
   const proven = new Set();
   const back = (id) => {
     for (const p of byId.get(id)?.pre || [])
@@ -44,7 +65,10 @@ export function inventory(quests, { level, job, log }) {
         back(p);
       }
   };
-  for (const id of inLog) back(id);
+  for (const id of [...inLog, ...canStart, ...finished]) back(id);
+  // And no quest after one that is still open can be finished.
+  const waits = (q, seen = new Set()) =>
+    q.pre.some((p) => byId.has(p) && !seen.has(p) && (seen.add(p), inLog.has(p) || canStart.has(p) || waits(byId.get(p), seen)));
 
   const out = new Map();
   const visit = (q) => {
@@ -54,8 +78,12 @@ export function inventory(quests, { level, job, log }) {
     else if (isRecurring(q)) s = "recurring";
     else if (HIDDEN.includes(q.id)) s = "hidden";
     else if (!forJob(q, job)) s = "job";
+    else if (canStart.has(q.id)) s = "available";
     else if (proven.has(q.id)) s = "complete";
+    else if ((inLog.size || canStart.size) && waits(q)) s = "chain";
+    else if (finished.has(q.id)) s = "complete";
     else if (q.lv > level) s = "level";
+    else if (completed) s = "open";
     if (s) {
       out.set(q.id, s);
       return s;

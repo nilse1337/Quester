@@ -627,6 +627,7 @@ label.pf-row:has(input) { cursor: pointer; }
 .pf-ticked { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; max-height: 96px; overflow: auto; }
 .pf-ticked .btn { border-color: var(--accent); color: var(--accent2); }
 
+ul.note { margin-bottom: 8px; }
 .pf-where b { color: var(--accent2); }
 
 /* how to enter your quests (tutorial.js). The pictures look like the game, so their colours are the same in every style. */
