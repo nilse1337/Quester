@@ -11,6 +11,7 @@ import { initProfile } from "./profile.js";
 import { initWelcome } from "./welcome.js";
 import { initFeedback } from "./feedback.js";
 import { initFooter } from "./footer.js";
+import { initDcHead } from "./dchead.js";
 import { initItems } from "./items.js";
 import { WORLDS, loadPrices, priceOf, tradeable } from "./prices.js";
 
@@ -608,6 +609,7 @@ function show(hash) {
   let [page, arg] = hash.split("/");
   if (!PAGES.includes(page)) page = "quests";
   document.querySelectorAll(".page").forEach((p) => p.classList.toggle("on", p.id === `page-${page}`));
+  $("#dcHead").classList.toggle("on", page === "quests");
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.page === page));
   if (page === "route") renderRoute();
   if (page === "supplies") renderSupplies();
@@ -664,6 +666,7 @@ async function boot() {
   initAccount(ctx);
   initFeedback(ctx);
   initFooter(ctx);
+  initDcHead(ctx);
 
   // Prices come from another site: the page does not wait for them.
   loadPrices().then((d) => {
