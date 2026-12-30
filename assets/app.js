@@ -185,6 +185,7 @@ function markSelectionDone() {
   $("#doneToast").hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => ($("#doneToast").hidden = true), 10000);
+  $("#doneToastClose").onclick = () => ($("#doneToast").hidden = true);
   $("#doneToastUndo").onclick = () => {
     clearTimeout(toastTimer);
     $("#doneToast").hidden = true;
