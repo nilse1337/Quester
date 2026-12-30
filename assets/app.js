@@ -635,7 +635,8 @@ function selectionChanged() {
 
 // ---- boot --------------------------------------------------------------------
 async function boot() {
-  const read = async (file) => (await fetch(file, { cache: "no-cache" })).json();
+  // Already asked for in the head of index.html; the fetch here is for an older index.html still in the browser.
+  const read = async (file) => (await (window.early?.[file] || fetch(file, { cache: "no-cache" }))).json();
   const dcMapsLoad = read("data/maps.json").catch(() => ({ marks: {}, maps: {} })); // without it the maps are Quester's own
   const dcItemsLoad = read("data/items.json").catch(() => ({ icons: {}, items: {} })); // without it the item windows have no stats
   data = await read("data/quester.json");

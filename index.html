@@ -7,6 +7,36 @@
   <meta name="description" content="Plan every quest in MapleStory Classic World with the fewest map changes. Pick your quests, see everything you need and follow the most efficient route.">
   <link rel="canonical" href="https://damagecheck.it/quester/">
   <script src="assets/move.js"></script>
+  <!-- Everything the page needs is asked for at once instead of in steps. A new file in assets/ that app.js imports: add it here too. -->
+  <script>
+  window.early = {};
+  for (const f of ["data/quester.json", "data/maps.json", "data/items.json"]) (early[f] = fetch(f, { cache: "no-cache" })).catch(() => {});
+  </script>
+  <link rel="modulepreload" href="assets/app.js">
+  <link rel="modulepreload" href="assets/planner.js">
+  <link rel="modulepreload" href="assets/gather.js">
+  <link rel="modulepreload" href="assets/maptip.js">
+  <link rel="modulepreload" href="assets/inventory.js">
+  <link rel="modulepreload" href="assets/mapview.js">
+  <link rel="modulepreload" href="assets/maprates.js">
+  <link rel="modulepreload" href="assets/side.js">
+  <link rel="modulepreload" href="assets/account.js">
+  <link rel="modulepreload" href="assets/damagecheck.js">
+  <link rel="modulepreload" href="assets/dc-character.js">
+  <link rel="modulepreload" href="assets/here.js">
+  <link rel="modulepreload" href="assets/scan.js">
+  <link rel="modulepreload" href="assets/ocr-match.js">
+  <link rel="modulepreload" href="assets/capture.js">
+  <link rel="modulepreload" href="assets/gameui.js">
+  <link rel="modulepreload" href="assets/profile.js">
+  <link rel="modulepreload" href="assets/popup.js">
+  <link rel="modulepreload" href="assets/tutorial.js">
+  <link rel="modulepreload" href="assets/welcome.js">
+  <link rel="modulepreload" href="assets/feedback.js">
+  <link rel="modulepreload" href="assets/footer.js">
+  <link rel="modulepreload" href="assets/dchead.js">
+  <link rel="modulepreload" href="assets/items.js">
+  <link rel="modulepreload" href="assets/prices.js">
   <meta name="theme-color" content="#f59e0b">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📜</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
