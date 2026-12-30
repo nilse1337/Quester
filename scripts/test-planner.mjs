@@ -3,6 +3,7 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { createPlanner } from "../assets/planner.js";
+import { openQuests } from "../assets/closed.js";
 import { GATHER } from "../assets/gather.js";
 import { priceOf } from "../assets/prices.js";
 
@@ -77,6 +78,13 @@ assert.equal(priceOf(fake, "zenith", "4031012", "Witchgrass Leaf"), null);
 assert.equal(priceOf(fake, "windia", "4000061", "Coconut"), null);
 assert.equal(priceOf({ w: { windia: { apple: [90000, 0, 11, 5, "l"] } } }, "windia", "2010001", "Apple"), null);
 assert.equal(priceOf(null, "windia", "4000061", "Coconut"), null);
+
+// 8. Quests of a region that is not open yet are left out, with everything that comes after them.
+const open = openQuests(data, ["Ossyria"]), openIds = new Set(open.map((q) => q.id));
+assert.ok(open.every((q) => q.region !== "Ossyria" && q.pre.every((p) => openIds.has(p) || !P.qById.has(p))));
+assert.ok(!openIds.has("12127"), "comes after a quest in Ossyria");
+assert.equal(openQuests(data, []).length, data.quests.length);
+console.log(`open now: ${open.length} of ${data.quests.length} quests`);
 
 const req = P.requirements(all);
 console.log(`requirements: ${req.items.length} items, ${req.kills.length} monsters`);

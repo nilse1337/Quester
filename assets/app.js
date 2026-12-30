@@ -1,4 +1,5 @@
 import { createPlanner } from "./planner.js";
+import { CLOSED, openQuests } from "./closed.js";
 import { initMapTip } from "./maptip.js";
 import { HIDDEN } from "./inventory.js";
 import { initMapView } from "./mapview.js";
@@ -640,6 +641,7 @@ async function boot() {
   const dcMapsLoad = read("data/maps.json").catch(() => ({ marks: {}, maps: {} })); // without it the maps are Quester's own
   const dcItemsLoad = read("data/items.json").catch(() => ({ icons: {}, items: {} })); // without it the item windows have no stats
   data = await read("data/quester.json");
+  data.quests = openQuests(data);
   P = createPlanner(data);
   regionName = (r) => data.regions[r] || r || "Other";
   $("#dataInfo").textContent = `${data.quests.length} quests · data updated ${new Date(data.updated).toLocaleString()}`;
@@ -706,7 +708,7 @@ async function boot() {
     save();
   };
   const towns = Object.entries(data.maps)
-    .filter(([, m]) => m.t && ["MapleIsland", "VictoriaIsland", "Ossyria"].includes(m.r) && !/shop|store|house|surgery|salon|skin|hotel|<|department/i.test(m.n))
+    .filter(([, m]) => m.t && ["MapleIsland", "VictoriaIsland", "Ossyria"].includes(m.r) && !CLOSED.includes(m.r) && !/shop|store|house|surgery|salon|skin|hotel|<|department/i.test(m.n))
     .sort((a, b) => REGION_ORDER.indexOf(a[1].r) - REGION_ORDER.indexOf(b[1].r) || a[1].n.localeCompare(b[1].n));
   const seenNames = new Set();
   $("#startMap").innerHTML += towns

@@ -36,6 +36,8 @@ Items that no drop table covers (objects to break, jump quests, crafting, shops)
 
 Free Market prices come from [Cozy Markets](https://cozy.markets) through damagecheck.it: its price Action writes `quest_prices.json` for the names in `quest_price_names.json` (both in nilse1337/Mob-Filer). Without that file Quester simply shows no prices (`assets/prices.js`).
 
+Quests of a region that is not open in the game yet (Ossyria in December 2026) stay in the data but are hidden on the site: see `CLOSED` in `assets/closed.js`.
+
 The GitHub Action in `.github/workflows/update-and-deploy.yml` runs `scripts/build-data.mjs` every day, which only refreshes the drops, commits them when anything changed and deploys the site.
 
 ## Discord login
