@@ -30,8 +30,15 @@ export function initFooter(ctx) {
     if (!$("#kofiFrame").firstChild) $("#kofiFrame").innerHTML = '<iframe src="https://ko-fi.com/damagecheck/?hidefeed=true&widget=true&embed=true&preview=true" title="Ko-fi"></iframe>';
     $("#kofiDlg").showModal();
   };
-  // How much of this month's website costs came in; without an answer the bar stays away.
-  fetch(`${DC_URL}/online`).then((r) => r.json()).then((d) => {
+  // Online and scans under the logo, the same counts as on damagecheck.it, and how much of this month's
+  // website costs came in. Without an answer both stay away.
+  const online = () => fetch(`${DC_URL}/online`).then((r) => r.json()).then((d) => {
+    if (d.n >= 0 && d.scans >= 0) {
+      const [n, scans] = $("#onlineNow").querySelectorAll("b");
+      n.textContent = d.n.toLocaleString("en-US");
+      scans.textContent = d.scans.toLocaleString("en-US");
+      $("#onlineNow").hidden = false;
+    }
     if (!d.goal) return;
     const money = (n) => (n > 999 ? +n.toPrecision(3) : n || 0).toLocaleString("en", { style: "currency", currency: d.cur || "EUR", maximumFractionDigits: 0 });
     const text = `${money(d.got)} of ${money(d.goal)}`;
@@ -40,6 +47,8 @@ export function initFooter(ctx) {
     $(".sf-kofi").title = `${text} of the website costs this month`;
     $("#costNow").hidden = $(".sf-kofi .costbar").hidden = false;
   }).catch(() => {});
+  online();
+  setInterval(() => document.visibilityState === "visible" && online(), 60e3);
 
   for (const id of ["#aboutDlg", "#legalDlg", "#kofiDlg"]) {
     $(id).addEventListener("click", (e) => {
