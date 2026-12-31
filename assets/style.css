@@ -54,8 +54,10 @@ html body > header.smenu{z-index:30!important}body.st10.light #siteMenu{--accent
 .nav a.side { margin-left: 8px; border-left: 1px solid var(--line2); border-radius: 0 7px 7px 0; }
 .mylv input { width: 56px; }
 .hdr-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
-.title .sel-count { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 10.5px; line-height: 1.2; }
-.sel-count::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #22c55e; }
+.title .onl { display: flex; white-space: nowrap; align-items: center; gap: 5px; margin-top: 2px; font-size: 10.5px; line-height: 1.2; }
+.title .onl[hidden] { visibility: hidden; }
+.title .onl b { font-weight: 800; color: var(--text); }
+.onl::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #22c55e; }
 /* the buttons on the right, as on damagecheck.it */
 header .btn { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 header .mylv { height: 40px; padding: 3px 4px 3px 12px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel2); color: var(--text); }

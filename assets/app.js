@@ -223,7 +223,6 @@ function rewardLine(t) {
 
 function updateCount() {
   const n = selected.size;
-  $("#selCount").textContent = `${n} selected`;
   $("#planCount").textContent = n ? `(${n})` : "";
   $("#nextbar").classList.toggle("on", n > 0);
   $("#undoCount").textContent = n;
