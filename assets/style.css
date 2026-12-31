@@ -782,3 +782,8 @@ ul.note { margin-bottom: 8px; }
 #fbStatus.bad { color: #fca5a5; }
 @media (max-width: 860px) { .fbtab { padding: 8px 2px; font-size: 11px; } #feedbackForm :is(select, textarea) { font-size: 16px; } }
 @media (max-width: 380px) { .nav a { padding: 6px 2px; font-size: 11px; } body:is(.st2, .st10) header .nav a { font-size: 9.5px; } header .mylv input { width: 46px; } header .hdr-right .btn { padding-inline: 8px; } }
+/* the short text under every page */
+.about { margin-top: 28px; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+.about h1 { margin: 0 0 6px; font-size: 13px; color: var(--text); }
+.about p { margin: 0 0 6px; }
+.about a { color: var(--text); }
